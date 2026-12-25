@@ -33,6 +33,16 @@ class Settings(BaseSettings):
     # Shared secret so only backend/ can invoke /v1/* endpoints on the public internet.
     internal_api_key: str = ""
 
+    # Phase 2: Prompt registry ("local" | "remote") & LangSmith tracing
+    prompt_registry_source: str = "local"
+    prompt_version_ref: str = "v1"
+    prompt_cache_ttl_seconds: int = 300
+    langsmith_tracing: bool = False
+    langsmith_api_key: str = ""
+    langsmith_project: str = "roundready"
+    langsmith_endpoint: str = "https://aws.api.smith.langchain.com"
+    langsmith_prompt_owner: str = ""
+
     def model_post_init(self, __context: object) -> None:
         default_name, default_version = _load_app_metadata()
         if not self.app_name:

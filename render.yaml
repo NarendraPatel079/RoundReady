@@ -26,10 +26,26 @@ services:
         value: "0.7"
       - key: DEFAULT_MAX_OUTPUT_TOKENS
         value: "1024"
+      - key: PROMPT_REGISTRY_SOURCE
+        value: local
+      - key: PROMPT_VERSION_REF
+        value: v1
+      - key: PROMPT_CACHE_TTL_SECONDS
+        value: "300"
+      - key: LANGSMITH_TRACING
+        value: "false"
+      - key: LANGSMITH_PROJECT
+        value: roundready
+      - key: LANGSMITH_ENDPOINT
+        value: https://aws.api.smith.langchain.com
+      - key: LANGSMITH_PROMPT_OWNER
+        value: ""
       # Set secrets in Render dashboard (never commit real values)
       - key: GEMINI_API_KEY
         sync: false
       - key: INTERNAL_API_KEY
+        sync: false
+      - key: LANGSMITH_API_KEY
         sync: false
 
   - type: web

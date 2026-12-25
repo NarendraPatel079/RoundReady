@@ -1,6 +1,7 @@
 import json
 import secrets
 from collections.abc import AsyncIterator
+from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import StreamingResponse
@@ -9,9 +10,11 @@ from app.config import settings
 from app.llm.base import LLMProvider, LLMProviderError, LLMQuotaError
 from app.llm.factory import get_llm_provider
 from app.prompts import (
-    COACH_SYSTEM_PROMPT,
-    GENERATE_QUESTIONS_SYSTEM_PROMPT,
-    SCORE_ANSWER_SYSTEM_PROMPT,
+    PROMPT_COACH,
+    PROMPT_GENERATE_QUESTIONS,
+    PROMPT_SCORE_ANSWER,
+    PromptRegistry,
+    get_prompt_registry,
 )
 from app.schemas import (
     AnswerEvaluation,
@@ -21,6 +24,12 @@ from app.schemas import (
     ScoreAnswerRequest,
     TokenCountRequest,
     TokenCountResponse,
+)
+from app.tracing import (
+    attach_trace_metadata,
+    configure_tracing,
+    is_tracing_enabled,
+    trace_run,
 )
 
 
@@ -42,11 +51,50 @@ def require_internal_key(
         raise HTTPException(status_code=401, detail="Invalid internal API key.")
 
 
-def create_app(llm_provider: LLMProvider | None = None) -> FastAPI:
+def create_app(
+    llm_provider: LLMProvider | None = None,
+    prompt_registry: PromptRegistry | None = None,
+) -> FastAPI:
+    configure_tracing()
     app = FastAPI(title=f"{settings.app_name} AI Service", version=settings.app_version)
 
     def _provider() -> LLMProvider:
         return llm_provider if llm_provider is not None else get_llm_provider()
+
+    def _registry() -> PromptRegistry:
+        return prompt_registry if prompt_registry is not None else get_prompt_registry()
+
+    @trace_run(name="roundready.generate_questions", run_type="chain")
+    async def _run_generate_questions(
+        provider: LLMProvider,
+        prompt_text: str,
+        system_prompt: str,
+        temperature: float,
+        prompt_meta: dict[str, Any],
+    ) -> InterviewQuestionSet:
+        attach_trace_metadata({**prompt_meta, "model": provider.model_name, "temperature": temperature})
+        return await provider.generate_structured(
+            prompt=prompt_text,
+            system_prompt=system_prompt,
+            response_model=InterviewQuestionSet,
+            temperature=temperature,
+        )
+
+    @trace_run(name="roundready.score_answer", run_type="chain")
+    async def _run_score_answer(
+        provider: LLMProvider,
+        prompt_text: str,
+        system_prompt: str,
+        temperature: float,
+        prompt_meta: dict[str, Any],
+    ) -> AnswerEvaluation:
+        attach_trace_metadata({**prompt_meta, "model": provider.model_name, "temperature": temperature})
+        return await provider.generate_structured(
+            prompt=prompt_text,
+            system_prompt=system_prompt,
+            response_model=AnswerEvaluation,
+            temperature=temperature,
+        )
 
     @app.get("/health")
     async def health() -> dict[str, str]:
@@ -58,11 +106,37 @@ def create_app(llm_provider: LLMProvider | None = None) -> FastAPI:
             "environment": settings.environment,
         }
 
+    @app.get("/v1/prompts", dependencies=[Depends(require_internal_key)])
+    async def list_prompts(
+        registry: PromptRegistry = Depends(_registry),
+    ) -> dict[str, Any]:
+        return {
+            "source": registry.source,
+            "defaultRef": registry.default_ref,
+            "cacheTtlSeconds": registry.cache_ttl_seconds,
+            "tracingEnabled": is_tracing_enabled(),
+            "tracingProject": settings.langsmith_project if is_tracing_enabled() else None,
+            "prompts": registry.list_active_prompts(),
+        }
+
+    @app.post("/v1/prompts/refresh", dependencies=[Depends(require_internal_key)])
+    async def refresh_prompts(
+        registry: PromptRegistry = Depends(_registry),
+    ) -> dict[str, Any]:
+        cleared = registry.clear_cache()
+        return {
+            "status": "ok",
+            "cleared": cleared,
+            "prompts": registry.list_active_prompts(),
+        }
+
     @app.post("/v1/chat/stream", dependencies=[Depends(require_internal_key)])
     async def chat_stream(
         request: ChatStreamRequest,
         provider: LLMProvider = Depends(_provider),
+        registry: PromptRegistry = Depends(_registry),
     ) -> StreamingResponse:
+        resolved = registry.get_prompt(PROMPT_COACH)
         temperature = (
             request.temperature
             if request.temperature is not None
@@ -75,16 +149,25 @@ def create_app(llm_provider: LLMProvider | None = None) -> FastAPI:
         )
         joined_input = "\n".join(f"{m.role}: {m.content}" for m in request.messages)
 
+        @trace_run(name="roundready.chat_stream", run_type="chain")
         async def event_generator() -> AsyncIterator[str]:
             input_tokens, _ = await provider.count_tokens(
-                COACH_SYSTEM_PROMPT + "\n" + joined_input
+                resolved.system_prompt + "\n" + joined_input
+            )
+            attach_trace_metadata(
+                {
+                    **resolved.to_meta(),
+                    "model": provider.model_name,
+                    "temperature": temperature,
+                    "input_tokens": input_tokens,
+                }
             )
             output_parts: list[str] = []
 
             try:
                 async for delta in provider.stream_chat(
                     messages=request.messages,
-                    system_prompt=COACH_SYSTEM_PROMPT,
+                    system_prompt=resolved.system_prompt,
                     temperature=temperature,
                     max_output_tokens=max_output_tokens,
                 ):
@@ -94,6 +177,7 @@ def create_app(llm_provider: LLMProvider | None = None) -> FastAPI:
                 output_tokens, estimated = await provider.count_tokens(
                     "".join(output_parts)
                 )
+                attach_trace_metadata({"output_tokens": output_tokens})
                 yield _format_sse(
                     "meta",
                     {
@@ -102,6 +186,7 @@ def create_app(llm_provider: LLMProvider | None = None) -> FastAPI:
                         "inputTokens": input_tokens,
                         "outputTokens": output_tokens,
                         "estimated": estimated,
+                        **resolved.to_meta(),
                     },
                 )
                 yield _format_sse("done", {"status": "complete"})
@@ -126,13 +211,14 @@ def create_app(llm_provider: LLMProvider | None = None) -> FastAPI:
 
     @app.post(
         "/v1/interview/questions",
-        response_model=InterviewQuestionSet,
         dependencies=[Depends(require_internal_key)],
     )
     async def generate_questions(
         request: GenerateQuestionsRequest,
         provider: LLMProvider = Depends(_provider),
-    ) -> InterviewQuestionSet:
+        registry: PromptRegistry = Depends(_registry),
+    ) -> dict[str, Any]:
+        resolved = registry.get_prompt(PROMPT_GENERATE_QUESTIONS)
         prompt = (
             f"Role: {request.role}\n"
             f"Topic: {request.topic}\n"
@@ -141,13 +227,21 @@ def create_app(llm_provider: LLMProvider | None = None) -> FastAPI:
             "Generate the interview question set now."
         )
         try:
-            result = await provider.generate_structured(
-                prompt=prompt,
-                system_prompt=GENERATE_QUESTIONS_SYSTEM_PROMPT,
-                response_model=InterviewQuestionSet,
+            result = await _run_generate_questions(
+                provider=provider,
+                prompt_text=prompt,
+                system_prompt=resolved.system_prompt,
                 temperature=request.temperature,
+                prompt_meta=resolved.to_meta(),
             )
-            return result
+            return {
+                **result.model_dump(),
+                "meta": {
+                    "model": provider.model_name,
+                    "temperature": request.temperature,
+                    **resolved.to_meta(),
+                },
+            }
         except LLMQuotaError as exc:
             raise HTTPException(status_code=429, detail=str(exc)) from exc
         except LLMProviderError as exc:
@@ -155,13 +249,14 @@ def create_app(llm_provider: LLMProvider | None = None) -> FastAPI:
 
     @app.post(
         "/v1/interview/score",
-        response_model=AnswerEvaluation,
         dependencies=[Depends(require_internal_key)],
     )
     async def score_answer(
         request: ScoreAnswerRequest,
         provider: LLMProvider = Depends(_provider),
-    ) -> AnswerEvaluation:
+        registry: PromptRegistry = Depends(_registry),
+    ) -> dict[str, Any]:
+        resolved = registry.get_prompt(PROMPT_SCORE_ANSWER)
         prompt = (
             f"Topic: {request.topic}\n"
             f"Interview question: {request.question}\n"
@@ -169,12 +264,21 @@ def create_app(llm_provider: LLMProvider | None = None) -> FastAPI:
             "Evaluate the candidate's answer strictly and fairly."
         )
         try:
-            return await provider.generate_structured(
-                prompt=prompt,
-                system_prompt=SCORE_ANSWER_SYSTEM_PROMPT,
-                response_model=AnswerEvaluation,
+            result = await _run_score_answer(
+                provider=provider,
+                prompt_text=prompt,
+                system_prompt=resolved.system_prompt,
                 temperature=request.temperature,
+                prompt_meta=resolved.to_meta(),
             )
+            return {
+                **result.model_dump(),
+                "meta": {
+                    "model": provider.model_name,
+                    "temperature": request.temperature,
+                    **resolved.to_meta(),
+                },
+            }
         except LLMQuotaError as exc:
             raise HTTPException(status_code=429, detail=str(exc)) from exc
         except LLMProviderError as exc:

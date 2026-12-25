@@ -167,7 +167,7 @@ export function createMongoRepositories(): {
         const doc = await ChatModel.findOneAndUpdate(
           { _id: chatId, userId },
           { $set: { title } },
-          { new: true }
+          { returnDocument: "after" }
         ).lean();
         return doc ? mapChat(doc as never) : null;
       } catch {
@@ -228,7 +228,7 @@ export function createMongoRepositories(): {
       const existing = await DailyUsageModel.findOneAndUpdate(
         { userId, dateKey, count: { $lt: limit } },
         { $inc: { count: 1 } },
-        { new: true }
+        { returnDocument: "after" }
       ).lean();
       if (existing) {
         return { allowed: true, count: Number((existing as { count?: number }).count ?? 1) };
@@ -242,7 +242,7 @@ export function createMongoRepositories(): {
           const retry = await DailyUsageModel.findOneAndUpdate(
             { userId, dateKey, count: { $lt: limit } },
             { $inc: { count: 1 } },
-            { new: true }
+            { returnDocument: "after" }
           ).lean();
           if (retry) {
             return { allowed: true, count: Number((retry as { count?: number }).count ?? 1) };

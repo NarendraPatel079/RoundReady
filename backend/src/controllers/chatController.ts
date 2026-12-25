@@ -168,6 +168,14 @@ export function createChatController(deps: ChatControllerDeps) {
             inputTokens: Number(payload.inputTokens ?? 0),
             outputTokens: Number(payload.outputTokens ?? 0),
             estimated: Boolean(payload.estimated),
+            promptKey: typeof payload.promptKey === "string" ? payload.promptKey : undefined,
+            promptVersion: typeof payload.promptVersion === "string" ? payload.promptVersion : undefined,
+            promptSource:
+              payload.promptSource === "remote" || payload.promptSource === "local"
+                ? payload.promptSource
+                : undefined,
+            fallbackUsed:
+              typeof payload.fallbackUsed === "boolean" ? payload.fallbackUsed : undefined,
           };
           writeSseEvent(res, "meta", payload);
         } else if (eventName === "error") {
@@ -340,7 +348,7 @@ export function createChatController(deps: ChatControllerDeps) {
       );
 
       const temperature = input.temperature ?? deps.defaultScoreTemperature;
-      let questionSet: InterviewQuestionSet;
+      let questionSet: InterviewQuestionSet & { meta?: Partial<MessageMeta> };
       try {
         questionSet = await deps.aiClient.generateQuestions({
           topic: input.topic,
@@ -354,6 +362,7 @@ export function createChatController(deps: ChatControllerDeps) {
         throw err;
       }
 
+      const { meta: aiMeta, ...cleanQuestionSet } = questionSet;
       const userPrompt = `Generate ${input.count} ${input.difficulty} interview questions on **${input.topic}** (${input.role}).`;
       let updatedTitle: string | undefined;
       if (chat.title === "New chat") {
@@ -373,13 +382,17 @@ export function createChatController(deps: ChatControllerDeps) {
         userId,
         role: "assistant",
         kind: "questions",
-        content: formatQuestionsMarkdown(questionSet),
-        structuredData: questionSet,
+        content: formatQuestionsMarkdown(cleanQuestionSet),
+        structuredData: cleanQuestionSet,
         meta: {
-          model: "structured",
+          model: aiMeta?.model ?? "structured",
           temperature,
           inputTokens: 0,
           outputTokens: 0,
+          promptKey: aiMeta?.promptKey,
+          promptVersion: aiMeta?.promptVersion,
+          promptSource: aiMeta?.promptSource,
+          fallbackUsed: aiMeta?.fallbackUsed,
         },
       });
       await deps.chatRepo.touch(chat.id, userId);
@@ -407,7 +420,7 @@ export function createChatController(deps: ChatControllerDeps) {
       );
 
       const temperature = input.temperature ?? deps.defaultScoreTemperature;
-      let evaluation: AnswerEvaluation;
+      let evaluation: AnswerEvaluation & { meta?: Partial<MessageMeta> };
       try {
         evaluation = await deps.aiClient.scoreAnswer({
           topic: input.topic,
@@ -420,6 +433,7 @@ export function createChatController(deps: ChatControllerDeps) {
         throw err;
       }
 
+      const { meta: aiMeta, ...cleanEvaluation } = evaluation;
       const userPrompt = `**Score my answer (${input.topic})**\n- **Question:** ${input.question}\n- **My answer:** ${input.answer}`;
       const userMessage = await deps.messageRepo.create({
         chatId: chat.id,
@@ -433,13 +447,17 @@ export function createChatController(deps: ChatControllerDeps) {
         userId,
         role: "assistant",
         kind: "evaluation",
-        content: formatEvaluationMarkdown(evaluation),
-        structuredData: evaluation,
+        content: formatEvaluationMarkdown(cleanEvaluation),
+        structuredData: cleanEvaluation,
         meta: {
-          model: "structured",
+          model: aiMeta?.model ?? "structured",
           temperature,
           inputTokens: 0,
           outputTokens: 0,
+          promptKey: aiMeta?.promptKey,
+          promptVersion: aiMeta?.promptVersion,
+          promptSource: aiMeta?.promptSource,
+          fallbackUsed: aiMeta?.fallbackUsed,
         },
       });
       await deps.chatRepo.touch(chat.id, userId);

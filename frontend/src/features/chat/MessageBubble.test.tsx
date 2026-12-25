@@ -17,6 +17,9 @@ describe("MessageBubble", () => {
         temperature: 0.7,
         inputTokens: 20,
         outputTokens: 10,
+        promptKey: "roundready-coach",
+        promptVersion: "v2",
+        promptSource: "local",
       },
       createdAt: new Date().toISOString(),
     };
@@ -25,7 +28,7 @@ describe("MessageBubble", () => {
 
     expect(screen.getByText("AbortController")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
-    expect(screen.getByText("30 tok · temp 0.7")).toBeInTheDocument();
+    expect(screen.getByText("30 tok · temp 0.7 · coach@v2 (local)")).toBeInTheDocument();
   });
 
   it("renders structured QuestionSetCard and triggers score prefill", () => {

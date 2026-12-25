@@ -34,7 +34,7 @@ flowchart LR
 ### AI Service (`ai-service/`)
 - [`ai-service/app/config.py`](../ai-service/app/config.py) — Typed settings (`LLM_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `INTERNAL_API_KEY`, `DEFAULT_TEMPERATURE`, `DEFAULT_MAX_OUTPUT_TOKENS`).
 - [`ai-service/app/schemas.py`](../ai-service/app/schemas.py) — Pydantic request/response schemas (`ChatStreamRequest`, `InterviewQuestionSet`, `AnswerEvaluation`, `TokenCountResponse`).
-- [`ai-service/app/prompts.py`](../ai-service/app/prompts.py) — Phase 1 system prompts (moved to a versioned prompt registry in Phase 2).
+- [`ai-service/app/prompts/`](../ai-service/app/prompts/) — Replaced the original single `prompts.py` module with a versioned prompt registry package (`local_prompts.json` + `registry.py`) in Phase 2 (see [02-prompts-tracing.md](./02-prompts-tracing.md)).
 - [`ai-service/app/llm/base.py`](../ai-service/app/llm/base.py) — `LLMProvider` Protocol + `LLMQuotaError` / `LLMProviderError`.
 - [`ai-service/app/llm/gemini.py`](../ai-service/app/llm/gemini.py) — Official `google-genai` client running streaming & token counting in worker threads so FastAPI's event loop stays responsive; enforces JSON schemas via `response_mime_type="application/json"` and `response_schema`; maps HTTP `429` cleanly.
 - [`ai-service/app/llm/mock.py`](../ai-service/app/llm/mock.py) & [`factory.py`](../ai-service/app/llm/factory.py) — Offline deterministic provider for `pytest` and `LLM_PROVIDER=mock`.
@@ -139,5 +139,6 @@ Open `http://localhost:8100`.
 *Last updated: 2026-12-25*
 
 ## Change history
+- `2026-12-25` (Phase 2): Replaced hardcoded `app/prompts.py` with the versioned `app/prompts/` registry package and added prompt metadata (`promptKey`, `promptVersion`, `promptSource`, `fallbackUsed`) to SSE `meta` and structured responses (see [02-prompts-tracing.md](./02-prompts-tracing.md)).
 - `2026-12-25` (Phase 1 fix): Updated `ai-service/app/llm/gemini.py` to log Gemini API errors, surface `exc.message` cleanly, and catch Pydantic `ValidationError` on structured responses; documented the AI Studio `HTTP 402` billing-attached gotcha above.
 - `2026-12-25` (Phase 1): Initial guide for LLM fundamentals, swappable Gemini provider, MongoDB Atlas persistence, Bearer JWT auth, per-user isolation, SSE streaming chat, and structured interview coaching.

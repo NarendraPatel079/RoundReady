@@ -14,6 +14,7 @@ import {
 } from "#repositories/mongoRepositories";
 import { createAuthRouter } from "#routes/authRoutes";
 import { createChatRouter } from "#routes/chatRoutes";
+import { createPromptRouter } from "#routes/promptRoutes";
 import { createAiClient, type AiClient } from "#services/aiClientService";
 import { createAuthService } from "#services/authService";
 
@@ -173,6 +174,7 @@ export function createApp({
 
   app.use("/api/auth", createAuthRouter(authController, requireAuth));
   app.use("/api/chats", createChatRouter(chatController, requireAuth));
+  app.use("/api/prompts", createPromptRouter(resolvedAiClient, requireAuth));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

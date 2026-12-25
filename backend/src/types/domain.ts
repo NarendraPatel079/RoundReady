@@ -27,6 +27,28 @@ export interface MessageMeta {
   outputTokens: number;
   estimated?: boolean;
   stopped?: boolean;
+  promptKey?: string;
+  promptVersion?: string;
+  promptSource?: "remote" | "local";
+  fallbackUsed?: boolean;
+}
+
+export interface PromptStatusItem {
+  key: string;
+  version: string;
+  source: "remote" | "local";
+  fallback_used: boolean;
+  error?: string | null;
+  availableLocalVersions: string[];
+}
+
+export interface PromptRegistryStatus {
+  source: "remote" | "local";
+  defaultRef: string;
+  cacheTtlSeconds: number;
+  tracingEnabled: boolean;
+  tracingProject: string | null;
+  prompts: PromptStatusItem[];
 }
 
 export interface InterviewQuestion {

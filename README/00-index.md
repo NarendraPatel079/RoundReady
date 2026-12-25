@@ -15,8 +15,8 @@
 | Phase | Guide | Status |
 | :--- | :--- | :--- |
 | 0 | [00-setup.md](./00-setup.md) — Monorepo, health checks, CI, Render Blueprint | Complete |
-| 1 | [01-llm-basics.md](./01-llm-basics.md) — LLMs, prompt engineering, auth, streaming chat | Active |
-| 2 | `02-prompts-tracing.md` — Prompt registry & LangSmith tracing | Upcoming |
+| 1 | [01-llm-basics.md](./01-llm-basics.md) — LLMs, prompt engineering, auth, streaming chat | Complete |
+| 2 | [02-prompts-tracing.md](./02-prompts-tracing.md) — Prompt registry & LangSmith tracing | Active |
 | 3 | `03-rag.md` — File ingestion, chunking, embeddings, vector search, citations | Upcoming |
 | 4 | `04-langchain-tools.md` — LangChain & custom tools with validation | Upcoming |
 | 5 | `05-mcp.md` — MCP server & client | Upcoming |
@@ -37,6 +37,7 @@
 *Last updated: 2026-12-24*
 
 ## Change history
+- `2026-12-25` (Phase 2): Added [02-prompts-tracing.md](./02-prompts-tracing.md) covering the versioned prompt registry (`remote` | `local`), rollback, TTL cache, and LangSmith tracing.
 - `2026-12-25` (Phase 1): Added [01-llm-basics.md](./01-llm-basics.md) covering LLM fundamentals, auth, MongoDB persistence, streaming chat, and structured interview coaching.
 - `2026-12-24` (Phase 0 conventions update): Added Tailwind CSS v4 to frontend stack overview.
 - `2026-12-24` (Phase 0): Created topic guide index for RoundReady with custom local port map (`8100`/`8101`/`8102`).

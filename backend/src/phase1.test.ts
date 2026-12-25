@@ -143,7 +143,7 @@ function createTestHarness() {
       const sse =
         `event: delta\ndata: {"text":"Hello "}\n\n` +
         `event: delta\ndata: {"text":"coach!"}\n\n` +
-        `event: meta\ndata: {"model":"mock","temperature":0.7,"inputTokens":12,"outputTokens":2}\n\n` +
+        `event: meta\ndata: {"model":"mock","temperature":0.7,"inputTokens":12,"outputTokens":2,"promptKey":"roundready-coach","promptVersion":"v1","promptSource":"local","fallbackUsed":false}\n\n` +
         `event: done\ndata: {"status":"complete"}\n\n`;
       return new Response(sse, {
         status: 200,
@@ -158,10 +158,18 @@ function createTestHarness() {
           id: 1,
           question: "Why use AbortController?",
           focus_area: "Async cleanup",
-          difficulty: "mid",
+          difficulty: "mid" as const,
           hint: "Think about unmounted components.",
         },
       ],
+      meta: {
+        model: "mock",
+        temperature: 0.2,
+        promptKey: "roundready-generate-questions",
+        promptVersion: "v1",
+        promptSource: "local" as const,
+        fallbackUsed: false,
+      },
     })),
     scoreAnswer: vi.fn(async () => ({
       score: 8,
@@ -170,6 +178,35 @@ function createTestHarness() {
       gaps: ["Mention error edge cases"],
       model_answer: "Pass signal to fetch and abort in cleanup.",
       follow_up_question: "What if the server ignores disconnect?",
+      meta: {
+        model: "mock",
+        temperature: 0.2,
+        promptKey: "roundready-score-answer",
+        promptVersion: "v1",
+        promptSource: "local" as const,
+        fallbackUsed: false,
+      },
+    })),
+    listPrompts: vi.fn(async () => ({
+      source: "local" as const,
+      defaultRef: "v1",
+      cacheTtlSeconds: 300,
+      tracingEnabled: false,
+      tracingProject: null,
+      prompts: [
+        {
+          key: "roundready-coach",
+          version: "v1",
+          source: "local" as const,
+          fallback_used: false,
+          availableLocalVersions: ["v1", "v2"],
+        },
+      ],
+    })),
+    refreshPrompts: vi.fn(async () => ({
+      status: "ok",
+      cleared: 1,
+      prompts: [],
     })),
   };
 
@@ -260,5 +297,30 @@ describe("Phase 1 auth, isolation, streaming, and coaching", () => {
         answer: "To cancel stale requests.",
       });
     expect(limitRes.status).toBe(429);
+  });
+
+  it("protects and proxies prompt registry endpoints", async () => {
+    const { app } = createTestHarness();
+
+    const unauth = await request(app).get("/api/prompts");
+    expect(unauth.status).toBe(401);
+
+    const signup = await request(app)
+      .post("/api/auth/signup")
+      .send({ name: "Alice", email: "alice2@example.com", password: "password123" });
+    const token = signup.body.token;
+
+    const listRes = await request(app)
+      .get("/api/prompts")
+      .set("Authorization", `Bearer ${token}`);
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.source).toBe("local");
+    expect(listRes.body.prompts[0].version).toBe("v1");
+
+    const refreshRes = await request(app)
+      .post("/api/prompts/refresh")
+      .set("Authorization", `Bearer ${token}`);
+    expect(refreshRes.status).toBe(200);
+    expect(refreshRes.body.status).toBe("ok");
   });
 });
