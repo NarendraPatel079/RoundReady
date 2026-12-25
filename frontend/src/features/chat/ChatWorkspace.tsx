@@ -1,0 +1,399 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Menu, Sparkles } from "lucide-react";
+import {
+  createChat,
+  deleteChat,
+  generateQuestions,
+  getChat,
+  listChats,
+  regenerateLastReply,
+  renameChat,
+  scoreAnswer,
+  streamChatMessage,
+} from "@/api/chatApi";
+import { APP_NAME } from "@/config";
+import { ChatSidebar } from "@/features/chat/ChatSidebar";
+import { Composer, type CoachingPanelMode } from "@/features/chat/Composer";
+import { MessageBubble } from "@/features/chat/MessageBubble";
+import type {
+  ChatRecord,
+  MessageRecord,
+  PublicUser,
+  UsageSummary,
+} from "@/types/chat";
+import { getErrorMessage } from "@/utils/getErrorMessage";
+
+interface ChatWorkspaceProps {
+  token: string;
+  user: PublicUser;
+  initialUsage: UsageSummary;
+  onLogout: () => void;
+}
+
+export function ChatWorkspace({
+  token,
+  user,
+  initialUsage,
+  onLogout,
+}: ChatWorkspaceProps) {
+  const [chats, setChats] = useState<ChatRecord[]>([]);
+  const [activeChatId, setActiveChatId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<MessageRecord[]>([]);
+  const [usage, setUsage] = useState<UsageSummary>(initialUsage);
+  const [temperature, setTemperature] = useState(0.7);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [panelMode, setPanelMode] = useState<CoachingPanelMode>(null);
+  const [scorePrefill, setScorePrefill] = useState({ question: "", topic: "" });
+
+  const streamAbortRef = useRef<AbortController | null>(null);
+  const endOfMessagesRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const res = await listChats(token, controller.signal);
+        setChats(res.chats);
+        setUsage(res.usage);
+        if (res.chats.length > 0) {
+          setActiveChatId(res.chats[0].id);
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setError(getErrorMessage(err, "Could not load chat history"));
+        }
+      }
+    })();
+    return () => controller.abort();
+  }, [token]);
+
+  useEffect(() => {
+    if (!activeChatId) {
+      setMessages([]);
+      return;
+    }
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const res = await getChat(token, activeChatId, controller.signal);
+        setMessages(res.messages);
+        setError(null);
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setError(getErrorMessage(err, "Could not load conversation"));
+        }
+      }
+    })();
+    return () => controller.abort();
+  }, [token, activeChatId]);
+
+  useEffect(() => {
+    endOfMessagesRef.current?.scrollIntoView?.({ behavior: "smooth" });
+  }, [messages, isStreaming]);
+
+  useEffect(() => {
+    return () => streamAbortRef.current?.abort();
+  }, []);
+
+  const ensureActiveChat = useCallback(async (): Promise<string> => {
+    if (activeChatId) return activeChatId;
+    const created = await createChat(token);
+    setChats((prev) => [created.chat, ...prev]);
+    setActiveChatId(created.chat.id);
+    return created.chat.id;
+  }, [activeChatId, token]);
+
+  const handleNewChat = async () => {
+    setError(null);
+    streamAbortRef.current?.abort();
+    setIsStreaming(false);
+    try {
+      const created = await createChat(token);
+      setChats((prev) => [created.chat, ...prev]);
+      setActiveChatId(created.chat.id);
+      setMessages([]);
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not create chat"));
+    }
+  };
+
+  const handleRenameChat = async (chatId: string, title: string) => {
+    try {
+      const res = await renameChat(token, chatId, title);
+      setChats((prev) => prev.map((c) => (c.id === chatId ? res.chat : c)));
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not rename chat"));
+    }
+  };
+
+  const handleDeleteChat = async (chatId: string) => {
+    try {
+      await deleteChat(token, chatId);
+      setChats((prev) => {
+        const next = prev.filter((c) => c.id !== chatId);
+        if (activeChatId === chatId) {
+          setActiveChatId(next[0]?.id ?? null);
+          setMessages([]);
+        }
+        return next;
+      });
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not delete chat"));
+    }
+  };
+
+  const runStream = async (
+    chatId: string,
+    mode: "send" | "regenerate",
+    content?: string
+  ) => {
+    streamAbortRef.current?.abort();
+    const controller = new AbortController();
+    streamAbortRef.current = controller;
+    setError(null);
+    setIsStreaming(true);
+
+    const tempAssistantId = `streaming-${Date.now()}`;
+    const tempAssistant: MessageRecord = {
+      id: tempAssistantId,
+      chatId,
+      userId: user.id,
+      role: "assistant",
+      kind: "text",
+      content: "",
+      createdAt: new Date().toISOString(),
+    };
+
+    if (mode === "regenerate") {
+      setMessages((prev) => {
+        const copy = [...prev];
+        if (copy[copy.length - 1]?.role === "assistant") {
+          copy.pop();
+        }
+        return [...copy, tempAssistant];
+      });
+    } else {
+      setMessages((prev) => [...prev, tempAssistant]);
+    }
+
+    const handlers = {
+      onStart: (data: {
+        userMessage: MessageRecord | null;
+        updatedTitle: string | null;
+        usage: UsageSummary;
+      }) => {
+        setUsage(data.usage);
+        if (data.userMessage) {
+          setMessages((prev) => {
+            const withoutTemp = prev.filter((m) => m.id !== tempAssistantId);
+            return [...withoutTemp, data.userMessage!, tempAssistant];
+          });
+        }
+        if (data.updatedTitle) {
+          setChats((prev) =>
+            prev.map((c) => (c.id === chatId ? { ...c, title: data.updatedTitle! } : c))
+          );
+        }
+      },
+      onDelta: (delta: string) => {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === tempAssistantId ? { ...m, content: m.content + delta } : m
+          )
+        );
+      },
+      onDone: (data: { assistantMessage: MessageRecord | null }) => {
+        if (data.assistantMessage) {
+          setMessages((prev) =>
+            prev.map((m) => (m.id === tempAssistantId ? data.assistantMessage! : m))
+          );
+        } else {
+          setMessages((prev) => prev.filter((m) => m.id !== tempAssistantId));
+        }
+      },
+      onError: (msg: string) => {
+        setError(msg);
+      },
+    };
+
+    try {
+      if (mode === "send" && content) {
+        await streamChatMessage(token, chatId, { content, temperature }, controller.signal, handlers);
+      } else {
+        await regenerateLastReply(token, chatId, { temperature }, controller.signal, handlers);
+      }
+    } catch (err) {
+      if (!controller.signal.aborted) {
+        setError(getErrorMessage(err, "Failed to stream reply"));
+        setMessages((prev) => prev.filter((m) => m.id !== tempAssistantId || m.content.trim()));
+      }
+    } finally {
+      if (streamAbortRef.current === controller) {
+        streamAbortRef.current = null;
+      }
+      setIsStreaming(false);
+    }
+  };
+
+  const handleSendMessage = async (content: string) => {
+    try {
+      const chatId = await ensureActiveChat();
+      await runStream(chatId, "send", content);
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not send message"));
+    }
+  };
+
+  const handleRegenerate = async () => {
+    if (!activeChatId || isStreaming) return;
+    await runStream(activeChatId, "regenerate");
+  };
+
+  const handleGenerateQuestions = async (input: {
+    topic: string;
+    role: string;
+    count: number;
+    difficulty: "junior" | "mid" | "senior";
+  }) => {
+    setIsBusy(true);
+    setError(null);
+    try {
+      const chatId = await ensureActiveChat();
+      const res = await generateQuestions(token, chatId, input);
+      setMessages((prev) => [...prev, res.userMessage, res.assistantMessage]);
+      setUsage(res.usage);
+      if (res.updatedTitle) {
+        setChats((prev) =>
+          prev.map((c) => (c.id === chatId ? { ...c, title: res.updatedTitle! } : c))
+        );
+      }
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not generate questions"));
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleScoreAnswer = async (input: {
+    topic: string;
+    question: string;
+    answer: string;
+  }) => {
+    setIsBusy(true);
+    setError(null);
+    try {
+      const chatId = await ensureActiveChat();
+      const res = await scoreAnswer(token, chatId, input);
+      setMessages((prev) => [...prev, res.userMessage, res.assistantMessage]);
+      setUsage(res.usage);
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not score answer"));
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const lastMessageId = messages[messages.length - 1]?.id;
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-50">
+      <ChatSidebar
+        user={user}
+        usage={usage}
+        chats={chats}
+        activeChatId={activeChatId}
+        isOpenMobile={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+        onNewChat={() => void handleNewChat()}
+        onSelectChat={(id) => setActiveChatId(id)}
+        onRenameChat={handleRenameChat}
+        onDeleteChat={handleDeleteChat}
+        onLogout={onLogout}
+      />
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open chat sidebar"
+              className="cursor-pointer rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 md:hidden dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <h1 className="truncate text-sm font-bold sm:text-base">
+              {chats.find((c) => c.id === activeChatId)?.title ?? APP_NAME}
+            </h1>
+          </div>
+          <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            Free tier · sample data only
+          </span>
+        </header>
+
+        <main
+          className="flex-1 overflow-y-auto px-3 py-5 sm:px-5"
+          aria-live="polite"
+        >
+          <div className="mx-auto max-w-3xl space-y-4">
+            {messages.length === 0 ? (
+              <div className="mt-10 rounded-2xl border border-dashed border-slate-300 bg-white/70 p-6 text-center dark:border-slate-800 dark:bg-slate-900/60">
+                <div className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-2xl bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400">
+                  <Sparkles className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <h2 className="text-lg font-bold">Ready for your next round?</h2>
+                <p className="mx-auto mt-1 max-w-md text-sm text-slate-600 dark:text-slate-400">
+                  Ask a technical question, generate structured interview questions, or paste an answer to get scored with concrete gaps.
+                </p>
+              </div>
+            ) : (
+              messages.map((msg) => (
+                <MessageBubble
+                  key={msg.id}
+                  message={msg}
+                  isStreaming={isStreaming && msg.id.startsWith("streaming-")}
+                  canRegenerate={
+                    msg.role === "assistant" && msg.kind === "text" && msg.id === lastMessageId
+                  }
+                  onRegenerate={() => void handleRegenerate()}
+                  onScoreQuestion={(question, topic) => {
+                    setScorePrefill({ question, topic });
+                    setPanelMode("score");
+                  }}
+                />
+              ))
+            )}
+
+            {error && (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+              >
+                {error}
+              </div>
+            )}
+
+            <div ref={endOfMessagesRef} />
+          </div>
+        </main>
+
+        <Composer
+          isStreaming={isStreaming}
+          isBusy={isBusy}
+          temperature={temperature}
+          onTemperatureChange={setTemperature}
+          onSendMessage={handleSendMessage}
+          onStopStreaming={() => streamAbortRef.current?.abort()}
+          onGenerateQuestions={handleGenerateQuestions}
+          onScoreAnswer={handleScoreAnswer}
+          panelMode={panelMode}
+          onPanelModeChange={setPanelMode}
+          scorePrefill={scorePrefill}
+        />
+      </div>
+    </div>
+  );
+}

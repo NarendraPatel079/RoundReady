@@ -1,0 +1,91 @@
+# Render Blueprint — deploys all three RoundReady services on free tiers (no credit card required).
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: roundready-ai
+    runtime: python
+    plan: free
+    rootDir: ai-service
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - ai-service/**
+        - app.config.json
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.0
+      - key: ENVIRONMENT
+        value: production
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: DEFAULT_TEMPERATURE
+        value: "0.7"
+      - key: DEFAULT_MAX_OUTPUT_TOKENS
+        value: "1024"
+      # Set secrets in Render dashboard (never commit real values)
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: INTERNAL_API_KEY
+        sync: false
+
+  - type: web
+    name: roundready-backend
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - backend/**
+        - app.config.json
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Render free services can take 30-60s to wake from idle sleep.
+      - key: AI_SERVICE_TIMEOUT_MS
+        value: "65000"
+      - key: MAX_MESSAGES_PER_DAY
+        value: "30"
+      - key: MAX_CONTEXT_MESSAGES
+        value: "12"
+      - key: LLM_CHAT_TEMPERATURE
+        value: "0.7"
+      - key: LLM_SCORE_TEMPERATURE
+        value: "0.2"
+      # Set in Render dashboard (never commit real values)
+      - key: AI_SERVICE_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: INTERNAL_API_KEY
+        sync: false
+
+  - type: web
+    name: roundready-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    buildFilter:
+      paths:
+        - frontend/**
+        - app.config.json
+    routes:
+      # SPA fallback so future client-side routes work on page refresh.
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      # Set in Render dashboard after first deploy (e.g. https://roundready-backend.onrender.com)
+      - key: VITE_API_BASE_URL
+        sync: false

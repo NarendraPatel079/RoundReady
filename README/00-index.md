@@ -1,0 +1,42 @@
+# RoundReady — Learning Guides Index
+
+**RoundReady** is an AI Interview Coach built in phases as a production-style full-stack and agentic AI project. Each phase ships working code, automated tests, deployment config, and a topic guide in this folder.
+
+## Stack Overview
+- **Frontend (`frontend/`):** React + TypeScript + Vite + Tailwind CSS v4 (Render Static Site, local port `8100`)
+- **Backend (`backend/`):** Node.js + Express 5 + TypeScript (Render Free Web Service, local port `8101`)
+- **AI Service (`ai-service/`):** Python 3.12 + FastAPI (Render Free Web Service, local port `8102`)
+- **Centralized App Config:** `app.config.json` (name & version shared by all three services)
+- **Database & Vector Search (Phase 3+):** MongoDB Atlas M0 free tier
+- **Databricks Track (Phase 8):** Separate learning notebooks in `databricks/` (no live runtime dependency)
+
+## Topic Guides
+
+| Phase | Guide | Status |
+| :--- | :--- | :--- |
+| 0 | [00-setup.md](./00-setup.md) — Monorepo, health checks, CI, Render Blueprint | Complete |
+| 1 | [01-llm-basics.md](./01-llm-basics.md) — LLMs, prompt engineering, auth, streaming chat | Active |
+| 2 | `02-prompts-tracing.md` — Prompt registry & LangSmith tracing | Upcoming |
+| 3 | `03-rag.md` — File ingestion, chunking, embeddings, vector search, citations | Upcoming |
+| 4 | `04-langchain-tools.md` — LangChain & custom tools with validation | Upcoming |
+| 5 | `05-mcp.md` — MCP server & client | Upcoming |
+| 6 | `06-langgraph-agent.md` — Stateful LangGraph agent & human approval | Upcoming |
+| 7 | `07-evaluation.md` — Datasets, evals, CI regression checks | Upcoming |
+| 8 | `08-databricks.md` — Databricks Free Edition comparison | Upcoming |
+| 9 | `09-production-hardening.md` — Security, rate limits, injection defence | Upcoming |
+
+## Quick Local Port Map
+| Service | Local URL |
+| :--- | :--- |
+| Frontend (`frontend/`) | `http://localhost:8100` |
+| Backend API (`backend/`) | `http://localhost:8101` |
+| AI Service (`ai-service/`) | `http://localhost:8102` |
+
+> **Windows PowerShell tip:** If plain `npm` is blocked by execution policy, use `npm.cmd` instead.
+
+*Last updated: 2026-12-24*
+
+## Change history
+- `2026-12-25` (Phase 1): Added [01-llm-basics.md](./01-llm-basics.md) covering LLM fundamentals, auth, MongoDB persistence, streaming chat, and structured interview coaching.
+- `2026-12-24` (Phase 0 conventions update): Added Tailwind CSS v4 to frontend stack overview.
+- `2026-12-24` (Phase 0): Created topic guide index for RoundReady with custom local port map (`8100`/`8101`/`8102`).

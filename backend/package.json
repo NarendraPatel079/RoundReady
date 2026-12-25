@@ -1,0 +1,92 @@
+{
+  "name": "roundready-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "imports": {
+    "#config": {
+      "types": "./src/config.ts",
+      "development": "./src/config.ts",
+      "default": "./dist/config.js"
+    },
+    "#app": {
+      "types": "./src/app.ts",
+      "development": "./src/app.ts",
+      "default": "./dist/app.js"
+    },
+    "#models/*": {
+      "types": "./src/models/*.ts",
+      "development": "./src/models/*.ts",
+      "default": "./dist/models/*.js"
+    },
+    "#repositories/*": {
+      "types": "./src/repositories/*.ts",
+      "development": "./src/repositories/*.ts",
+      "default": "./dist/repositories/*.js"
+    },
+    "#services/*": {
+      "types": "./src/services/*.ts",
+      "development": "./src/services/*.ts",
+      "default": "./dist/services/*.js"
+    },
+    "#controllers/*": {
+      "types": "./src/controllers/*.ts",
+      "development": "./src/controllers/*.ts",
+      "default": "./dist/controllers/*.js"
+    },
+    "#routes/*": {
+      "types": "./src/routes/*.ts",
+      "development": "./src/routes/*.ts",
+      "default": "./dist/routes/*.js"
+    },
+    "#middleware/*": {
+      "types": "./src/middleware/*.ts",
+      "development": "./src/middleware/*.ts",
+      "default": "./dist/middleware/*.js"
+    },
+    "#schemas/*": {
+      "types": "./src/schemas/*.ts",
+      "development": "./src/schemas/*.ts",
+      "default": "./dist/schemas/*.js"
+    },
+    "#types/*": {
+      "types": "./src/types/*.ts",
+      "development": "./src/types/*.ts",
+      "default": "./dist/types/*.js"
+    },
+    "#utils/*": {
+      "types": "./src/utils/*.ts",
+      "development": "./src/utils/*.ts",
+      "default": "./dist/utils/*.js"
+    }
+  },
+  "scripts": {
+    "dev": "tsx watch --conditions=development src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "jose": "^6.3.1",
+    "mongoose": "^9.13.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

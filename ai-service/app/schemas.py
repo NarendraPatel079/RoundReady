@@ -1,0 +1,66 @@
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=16000)
+
+
+class ChatStreamRequest(BaseModel):
+    messages: list[ChatMessage] = Field(min_length=1, max_length=40)
+    temperature: float | None = Field(default=None, ge=0.0, le=1.5)
+    max_output_tokens: int | None = Field(default=None, ge=64, le=4096)
+
+
+class GenerateQuestionsRequest(BaseModel):
+    topic: str = Field(min_length=2, max_length=200)
+    role: str = Field(default="Full-Stack Software Engineer", min_length=2, max_length=120)
+    count: int = Field(default=3, ge=1, le=5)
+    difficulty: Literal["junior", "mid", "senior"] = "mid"
+    temperature: float = Field(default=0.2, ge=0.0, le=1.5)
+
+
+class InterviewQuestion(BaseModel):
+    id: int = Field(description="1-based question number.")
+    question: str = Field(description="Clear, focused interview question.")
+    focus_area: str = Field(description="Core skill or concept being tested.")
+    difficulty: Literal["junior", "mid", "senior"] = Field(
+        description="Difficulty level of this question."
+    )
+    hint: str = Field(description="Short hint without giving away the full answer.")
+
+
+class InterviewQuestionSet(BaseModel):
+    topic: str
+    role: str
+    questions: list[InterviewQuestion]
+
+
+class ScoreAnswerRequest(BaseModel):
+    question: str = Field(min_length=5, max_length=2000)
+    answer: str = Field(min_length=2, max_length=8000)
+    topic: str = Field(default="General", min_length=2, max_length=200)
+    temperature: float = Field(default=0.2, ge=0.0, le=1.5)
+
+
+class AnswerEvaluation(BaseModel):
+    score: int = Field(ge=1, le=10, description="Score from 1 (weak) to 10 (strong).")
+    verdict: str = Field(description="One-line summary verdict.")
+    strengths: list[str] = Field(description="Specific things the candidate got right.")
+    gaps: list[str] = Field(description="Missing concepts, inaccuracies, or unclear areas.")
+    model_answer: str = Field(description="Concise high-scoring example answer.")
+    follow_up_question: str = Field(
+        description="One realistic follow-up question an interviewer would ask next."
+    )
+
+
+class TokenCountRequest(BaseModel):
+    text: str = Field(min_length=0, max_length=32000)
+
+
+class TokenCountResponse(BaseModel):
+    tokens: int
+    model: str
+    estimated: bool = False

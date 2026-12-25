@@ -1,0 +1,67 @@
+export interface PublicUser {
+  id: string;
+  email: string;
+  name: string;
+  createdAt: string;
+}
+
+export interface UsageSummary {
+  usedToday: number;
+  limitPerDay: number;
+  dateKey: string;
+}
+
+export interface ChatRecord {
+  id: string;
+  userId: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type MessageRole = "user" | "assistant";
+export type MessageKind = "text" | "questions" | "evaluation";
+
+export interface MessageMeta {
+  model: string;
+  temperature: number;
+  inputTokens: number;
+  outputTokens: number;
+  estimated?: boolean;
+  stopped?: boolean;
+}
+
+export interface InterviewQuestion {
+  id: number;
+  question: string;
+  focus_area: string;
+  difficulty: "junior" | "mid" | "senior";
+  hint: string;
+}
+
+export interface InterviewQuestionSet {
+  topic: string;
+  role: string;
+  questions: InterviewQuestion[];
+}
+
+export interface AnswerEvaluation {
+  score: number;
+  verdict: string;
+  strengths: string[];
+  gaps: string[];
+  model_answer: string;
+  follow_up_question: string;
+}
+
+export interface MessageRecord {
+  id: string;
+  chatId: string;
+  userId: string;
+  role: MessageRole;
+  kind: MessageKind;
+  content: string;
+  structuredData?: InterviewQuestionSet | AnswerEvaluation;
+  meta?: MessageMeta;
+  createdAt: string;
+}

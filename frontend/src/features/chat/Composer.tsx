@@ -1,0 +1,315 @@
+import { useState, type FormEvent } from "react";
+import {
+  Award,
+  HelpCircle,
+  Send,
+  SlidersHorizontal,
+  Square,
+  X,
+} from "lucide-react";
+
+export type CoachingPanelMode =
+  | null
+  | "questions"
+  | "score";
+
+interface ComposerProps {
+  isStreaming: boolean;
+  isBusy: boolean;
+  temperature: number;
+  onTemperatureChange: (value: number) => void;
+  onSendMessage: (content: string) => Promise<void>;
+  onStopStreaming: () => void;
+  onGenerateQuestions: (input: {
+    topic: string;
+    role: string;
+    count: number;
+    difficulty: "junior" | "mid" | "senior";
+  }) => Promise<void>;
+  onScoreAnswer: (input: {
+    topic: string;
+    question: string;
+    answer: string;
+  }) => Promise<void>;
+  panelMode: CoachingPanelMode;
+  onPanelModeChange: (mode: CoachingPanelMode) => void;
+  scorePrefill: { question: string; topic: string };
+}
+
+export function Composer({
+  isStreaming,
+  isBusy,
+  temperature,
+  onTemperatureChange,
+  onSendMessage,
+  onStopStreaming,
+  onGenerateQuestions,
+  onScoreAnswer,
+  panelMode,
+  onPanelModeChange,
+  scorePrefill,
+}: ComposerProps) {
+  const [text, setText] = useState("");
+  const [showSettings, setShowSettings] = useState(false);
+
+  const [qTopic, setQTopic] = useState("React Hooks");
+  const [qRole, setQRole] = useState("Senior Frontend Engineer");
+  const [qCount, setQCount] = useState(3);
+  const [qDifficulty, setQDifficulty] = useState<"junior" | "mid" | "senior">("mid");
+
+  const [sTopic, setSTopic] = useState(scorePrefill.topic || "React");
+  const [sQuestion, setSQuestion] = useState(scorePrefill.question);
+  const [sAnswer, setSAnswer] = useState("");
+
+  const openScorePanel = () => {
+    if (scorePrefill.question) {
+      setSQuestion(scorePrefill.question);
+      setSTopic(scorePrefill.topic || "General");
+    }
+    onPanelModeChange(panelMode === "score" ? null : "score");
+  };
+
+  const handleSubmitMessage = async (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = text.trim();
+    if (!trimmed || isStreaming || isBusy) return;
+    setText("");
+    await onSendMessage(trimmed);
+  };
+
+  const handleSubmitQuestions = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!qTopic.trim() || isBusy || isStreaming) return;
+    await onGenerateQuestions({
+      topic: qTopic.trim(),
+      role: qRole.trim() || "Full-Stack Software Engineer",
+      count: qCount,
+      difficulty: qDifficulty,
+    });
+    onPanelModeChange(null);
+  };
+
+  const handleSubmitScore = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!sQuestion.trim() || !sAnswer.trim() || isBusy || isStreaming) return;
+    await onScoreAnswer({
+      topic: sTopic.trim() || "General",
+      question: sQuestion.trim(),
+      answer: sAnswer.trim(),
+    });
+    setSAnswer("");
+    onPanelModeChange(null);
+  };
+
+  const displayedQuestion = sQuestion || scorePrefill.question;
+  const displayedTopic = sTopic || scorePrefill.topic;
+
+  return (
+    <div className="border-t border-slate-200 bg-white px-3 py-3 sm:px-5 dark:border-slate-800 dark:bg-slate-900">
+      <div className="mx-auto max-w-3xl space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onPanelModeChange(panelMode === "questions" ? null : "questions")}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            <HelpCircle className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+            Generate questions
+          </button>
+          <button
+            type="button"
+            onClick={openScorePanel}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            <Award className="h-3.5 w-3.5 text-green-600 dark:text-green-400" />
+            Score an answer
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowSettings((prev) => !prev)}
+            className="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            Temp {temperature.toFixed(1)}
+          </button>
+        </div>
+
+        {showSettings && (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-950">
+            <label htmlFor="temp-slider" className="font-semibold text-slate-700 dark:text-slate-300">
+              Temperature: {temperature.toFixed(1)}
+            </label>
+            <input
+              id="temp-slider"
+              type="range"
+              min="0"
+              max="1.5"
+              step="0.1"
+              value={temperature}
+              onChange={(e) => onTemperatureChange(Number(e.target.value))}
+              className="flex-1 accent-blue-600"
+            />
+            <span className="text-slate-500 dark:text-slate-400">
+              Low = focused · High = creative
+            </span>
+          </div>
+        )}
+
+        {panelMode === "questions" && (
+          <form
+            onSubmit={(e) => void handleSubmitQuestions(e)}
+            className="space-y-2.5 rounded-xl border border-blue-200 bg-blue-50/50 p-3 dark:border-blue-900/60 dark:bg-blue-950/20"
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-bold text-blue-800 dark:text-blue-300">
+                Generate Structured Interview Questions
+              </p>
+              <button
+                type="button"
+                onClick={() => onPanelModeChange(null)}
+                aria-label="Close questions form"
+                className="cursor-pointer rounded p-0.5 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <input
+                value={qTopic}
+                onChange={(e) => setQTopic(e.target.value)}
+                placeholder="Topic (e.g. React Hooks, REST APIs)"
+                required
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+              />
+              <input
+                value={qRole}
+                onChange={(e) => setQRole(e.target.value)}
+                placeholder="Target role"
+                required
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={qDifficulty}
+                onChange={(e) => setQDifficulty(e.target.value as "junior" | "mid" | "senior")}
+                aria-label="Difficulty"
+                className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+              >
+                <option value="junior">Junior</option>
+                <option value="mid">Mid-level</option>
+                <option value="senior">Senior</option>
+              </select>
+              <select
+                value={qCount}
+                onChange={(e) => setQCount(Number(e.target.value))}
+                aria-label="Question count"
+                className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+              >
+                <option value={2}>2 questions</option>
+                <option value={3}>3 questions</option>
+                <option value={5}>5 questions</option>
+              </select>
+              <button
+                type="submit"
+                disabled={isBusy || isStreaming}
+                className="ml-auto cursor-pointer rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+              >
+                {isBusy ? "Generating…" : "Generate"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {panelMode === "score" && (
+          <form
+            onSubmit={(e) => void handleSubmitScore(e)}
+            className="space-y-2.5 rounded-xl border border-green-200 bg-green-50/50 p-3 dark:border-green-900/60 dark:bg-green-950/20"
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-bold text-green-800 dark:text-green-300">
+                Score Your Answer (Structured JSON Evaluation)
+              </p>
+              <button
+                type="button"
+                onClick={() => onPanelModeChange(null)}
+                aria-label="Close scoring form"
+                className="cursor-pointer rounded p-0.5 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <input
+              value={displayedTopic}
+              onChange={(e) => setSTopic(e.target.value)}
+              placeholder="Topic (e.g. Node.js Event Loop)"
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+            />
+            <input
+              value={displayedQuestion}
+              onChange={(e) => setSQuestion(e.target.value)}
+              placeholder="Interview question"
+              required
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+            />
+            <textarea
+              value={sAnswer}
+              onChange={(e) => setSAnswer(e.target.value)}
+              placeholder="Write your answer here…"
+              rows={3}
+              required
+              className="w-full resize-none rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+            />
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={isBusy || isStreaming}
+                className="cursor-pointer rounded-lg bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-60"
+              >
+                {isBusy ? "Scoring…" : "Score answer"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        <form onSubmit={(e) => void handleSubmitMessage(e)} className="flex items-end gap-2">
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void handleSubmitMessage(e);
+              }
+            }}
+            rows={1}
+            placeholder="Ask your interview coach anything… (Enter to send, Shift+Enter for newline)"
+            aria-label="Message input"
+            className="max-h-36 flex-1 resize-none rounded-2xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:focus:bg-slate-950"
+          />
+          {isStreaming ? (
+            <button
+              type="button"
+              onClick={onStopStreaming}
+              aria-label="Stop generating"
+              className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-2xl bg-red-600 px-4 text-sm font-semibold text-white transition hover:bg-red-700"
+            >
+              <Square className="h-3.5 w-3.5 fill-current" />
+              Stop
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={!text.trim() || isBusy}
+              aria-label="Send message"
+              className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-2xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-blue-500 dark:hover:bg-blue-400"
+            >
+              <Send className="h-4 w-4" />
+              <span className="hidden sm:inline">Send</span>
+            </button>
+          )}
+        </form>
+      </div>
+    </div>
+  );
+}

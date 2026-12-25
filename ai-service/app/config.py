@@ -1,0 +1,44 @@
+import json
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Resolve the centralized repo-root config regardless of working directory.
+_APP_CONFIG_PATH = Path(__file__).resolve().parents[2] / "app.config.json"
+
+
+def _load_app_metadata() -> tuple[str, str]:
+    try:
+        data = json.loads(_APP_CONFIG_PATH.read_text(encoding="utf-8"))
+        return str(data.get("name", "RoundReady")), str(data.get("version", "0.1.0"))
+    except (OSError, json.JSONDecodeError):
+        return "RoundReady", "0.1.0"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    port: int = 8102
+    environment: str = "development"
+    app_name: str = ""
+    app_version: str = ""
+
+    # LLM settings (swappable behind LLMProvider interface)
+    llm_provider: str = "gemini"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash-lite"
+    default_temperature: float = 0.7
+    default_max_output_tokens: int = 1024
+
+    # Shared secret so only backend/ can invoke /v1/* endpoints on the public internet.
+    internal_api_key: str = ""
+
+    def model_post_init(self, __context: object) -> None:
+        default_name, default_version = _load_app_metadata()
+        if not self.app_name:
+            self.app_name = default_name
+        if not self.app_version:
+            self.app_version = default_version
+
+
+settings = Settings()
