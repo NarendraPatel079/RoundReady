@@ -139,6 +139,7 @@ Open `http://localhost:8100`.
 *Last updated: 2026-12-25*
 
 ## Change history
+- `2026-12-26` (Phase 3): Extended `POST /v1/chat/stream` and `chatController` with optional RAG context chunks, `citations`, and `grounded` metadata while preserving Phase 1 streaming/coaching behavior (see [03-rag.md](./03-rag.md)).
 - `2026-12-25` (Phase 2): Replaced hardcoded `app/prompts.py` with the versioned `app/prompts/` registry package and added prompt metadata (`promptKey`, `promptVersion`, `promptSource`, `fallbackUsed`) to SSE `meta` and structured responses (see [02-prompts-tracing.md](./02-prompts-tracing.md)).
 - `2026-12-25` (Phase 1 fix): Updated `ai-service/app/llm/gemini.py` to log Gemini API errors, surface `exc.message` cleanly, and catch Pydantic `ValidationError` on structured responses; documented the AI Studio `HTTP 402` billing-attached gotcha above.
 - `2026-12-25` (Phase 1): Initial guide for LLM fundamentals, swappable Gemini provider, MongoDB Atlas persistence, Bearer JWT auth, per-user isolation, SSE streaming chat, and structured interview coaching.

@@ -101,7 +101,7 @@ def test_prompt_endpoints_and_stream_metadata(monkeypatch) -> None:
     body = res.json()
     assert body["source"] == "local"
     assert body["defaultRef"] == "v2"
-    assert len(body["prompts"]) == 3
+    assert len(body["prompts"]) == 4
     assert body["prompts"][0]["version"] == "v2"
     assert "v1" in body["prompts"][0]["availableLocalVersions"]
 

@@ -19,6 +19,11 @@ const testConfig: AppConfig = {
   maxContextMessages: 12,
   llmChatTemperature: 0.7,
   llmScoreTemperature: 0.2,
+  maxFileSizeMb: 5,
+  maxFilesPerUser: 10,
+  ragTopK: 5,
+  ragMinScore: 0.55,
+  vectorIndexName: "vector_index",
 };
 
 describe("health endpoints", () => {

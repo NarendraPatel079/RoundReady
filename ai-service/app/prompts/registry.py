@@ -10,9 +10,15 @@ from typing import Any, Literal
 logger = logging.getLogger(__name__)
 
 PROMPT_COACH = "roundready-coach"
+PROMPT_RAG_COACH = "roundready-rag-coach"
 PROMPT_GENERATE_QUESTIONS = "roundready-generate-questions"
 PROMPT_SCORE_ANSWER = "roundready-score-answer"
-PROMPT_KEYS = (PROMPT_COACH, PROMPT_GENERATE_QUESTIONS, PROMPT_SCORE_ANSWER)
+PROMPT_KEYS = (
+    PROMPT_COACH,
+    PROMPT_RAG_COACH,
+    PROMPT_GENERATE_QUESTIONS,
+    PROMPT_SCORE_ANSWER,
+)
 
 DEFAULT_LOCAL_PROMPTS_PATH = Path(__file__).resolve().parent / "local_prompts.json"
 

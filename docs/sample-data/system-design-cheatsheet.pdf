@@ -1,0 +1,44 @@
+%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >> endobj
+3 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
+4 0 obj << /Length 401 >> stream
+BT
+/F1 12 Tf
+50 740 Td
+18 TL
+(System Design Cheatsheet - Page 1: Caching & Latency) Tj
+T* (Use Redis or in-memory TTL caches for hot read-heavy data.) Tj
+T* (Cache invalidation strategies: TTL expiry, write-through, and explicit delete.) Tj
+T* (Target p95 latency budgets before optimizing rare cold paths.) Tj
+T* (Always add timeouts \(for example AbortSignal.timeout\) to external HTTP calls.) Tj
+ET
+endstream endobj
+5 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >> endobj
+6 0 obj << /Length 420 >> stream
+BT
+/F1 12 Tf
+50 740 Td
+18 TL
+(System Design Cheatsheet - Page 2: RAG Architecture) Tj
+T* (Chunk documents with overlap \(1000 chars with 200 overlap\) to preserve context.) Tj
+T* (Use Matryoshka 768-dimension vectors to reduce Atlas M0 storage by 4x.) Tj
+T* (Always pre-filter vector search by userId to enforce tenant isolation.) Tj
+T* (Set a minimum cosine similarity threshold \(0.55\) to avoid hallucinations.) Tj
+ET
+endstream endobj
+7 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 6 0 R >> endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000191 00000 n 
+0000000643 00000 n 
+0000000769 00000 n 
+0000001240 00000 n 
+trailer << /Size 8 /Root 1 0 R >>
+startxref
+1366
+%%EOF

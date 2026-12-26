@@ -8,10 +8,20 @@ class ChatMessage(BaseModel):
     content: str = Field(min_length=1, max_length=16000)
 
 
+class RetrievedChunk(BaseModel):
+    file_name: str = Field(min_length=1, max_length=255)
+    section: str = Field(min_length=1, max_length=200)
+    text: str = Field(min_length=1, max_length=6000)
+    score: float = Field(ge=-1.0, le=1.0)
+
+
 class ChatStreamRequest(BaseModel):
     messages: list[ChatMessage] = Field(min_length=1, max_length=40)
     temperature: float | None = Field(default=None, ge=0.0, le=1.5)
     max_output_tokens: int | None = Field(default=None, ge=64, le=4096)
+    rag_enabled: bool = False
+    context_chunks: list[RetrievedChunk] = Field(default_factory=list, max_length=12)
+    rag_low_confidence: bool = False
 
 
 class GenerateQuestionsRequest(BaseModel):
@@ -64,3 +74,13 @@ class TokenCountResponse(BaseModel):
     tokens: int
     model: str
     estimated: bool = False
+
+
+class EmbedQueryRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=8000)
+
+
+class EmbedQueryResponse(BaseModel):
+    embedding: list[float]
+    model: str
+    dimensions: int

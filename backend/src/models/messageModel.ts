@@ -9,6 +9,8 @@ const messageSchema = new Schema(
     content: { type: String, required: true },
     structuredData: { type: Schema.Types.Mixed, default: undefined },
     meta: { type: Schema.Types.Mixed, default: undefined },
+    citations: { type: Schema.Types.Mixed, default: undefined },
+    grounded: { type: Boolean, default: undefined },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );

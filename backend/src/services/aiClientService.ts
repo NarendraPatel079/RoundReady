@@ -6,10 +6,20 @@ import type {
 } from "#types/domain";
 import { HttpError } from "#utils/httpError";
 
+export interface StreamContextChunk {
+  file_name: string;
+  section: string;
+  text: string;
+  score: number;
+}
+
 export interface StreamChatParams {
   messages: Array<{ role: MessageRole; content: string }>;
   temperature: number;
   signal?: AbortSignal;
+  ragEnabled?: boolean;
+  contextChunks?: StreamContextChunk[];
+  ragLowConfidence?: boolean;
 }
 
 export interface StructuredPromptMeta {
@@ -19,6 +29,19 @@ export interface StructuredPromptMeta {
   promptVersion?: string;
   promptSource?: "remote" | "local";
   fallbackUsed?: boolean;
+}
+
+export interface IngestedDocumentResponse {
+  fileName: string;
+  sectionCount: number;
+  embeddingModel: string;
+  dimensions: number;
+  chunks: Array<{
+    chunkIndex: number;
+    section: string;
+    text: string;
+    embedding: number[];
+  }>;
 }
 
 export interface AiClient {
@@ -38,6 +61,12 @@ export interface AiClient {
   }): Promise<AnswerEvaluation & { meta?: StructuredPromptMeta }>;
   listPrompts(): Promise<PromptRegistryStatus>;
   refreshPrompts(): Promise<{ status: string; cleared: number; prompts: PromptRegistryStatus["prompts"] }>;
+  ingestDocument(params: {
+    buffer: Buffer;
+    fileName: string;
+    mimeType: string;
+  }): Promise<IngestedDocumentResponse>;
+  embedQuery(text: string): Promise<{ embedding: number[]; model: string; dimensions: number }>;
 }
 
 async function parseErrorDetail(response: globalThis.Response): Promise<string> {
@@ -57,19 +86,19 @@ export function createAiClient(deps: {
 }): AiClient {
   const fetchImpl = deps.fetchImpl ?? fetch;
 
-  function buildHeaders(): Record<string, string> {
+  function buildHeaders(includeJson = true): Record<string, string> {
     return {
-      "Content-Type": "application/json",
+      ...(includeJson ? { "Content-Type": "application/json" } : {}),
       "X-Internal-Key": deps.internalApiKey,
     };
   }
 
-  async function requestJson<T>(path: string, init: RequestInit): Promise<T> {
+  async function requestJson<T>(path: string, init: RequestInit, includeJson = true): Promise<T> {
     let response: globalThis.Response;
     try {
       response = await fetchImpl(`${deps.baseUrl}${path}`, {
         ...init,
-        headers: buildHeaders(),
+        headers: buildHeaders(includeJson),
         signal: AbortSignal.timeout(deps.timeoutMs),
       });
     } catch (err) {
@@ -80,17 +109,14 @@ export function createAiClient(deps: {
     }
 
     if (!response.ok) {
-      throw new HttpError(
-        response.status === 429 ? 429 : 502,
-        await parseErrorDetail(response),
-        "ai_error"
-      );
+      const status = response.status === 429 ? 429 : response.status === 400 ? 400 : 502;
+      throw new HttpError(status, await parseErrorDetail(response), "ai_error");
     }
     return (await response.json()) as T;
   }
 
   return {
-    async streamChat({ messages, temperature, signal }) {
+    async streamChat({ messages, temperature, signal, ragEnabled, contextChunks, ragLowConfidence }) {
       const timeoutSignal = AbortSignal.timeout(deps.timeoutMs);
       const combinedSignal = signal
         ? AbortSignal.any([signal, timeoutSignal])
@@ -101,7 +127,13 @@ export function createAiClient(deps: {
         response = await fetchImpl(`${deps.baseUrl}/v1/chat/stream`, {
           method: "POST",
           headers: buildHeaders(),
-          body: JSON.stringify({ messages, temperature }),
+          body: JSON.stringify({
+            messages,
+            temperature,
+            rag_enabled: Boolean(ragEnabled),
+            context_chunks: contextChunks ?? [],
+            rag_low_confidence: Boolean(ragLowConfidence),
+          }),
           signal: combinedSignal,
         });
       } catch (err) {
@@ -143,6 +175,24 @@ export function createAiClient(deps: {
       return requestJson<{ status: string; cleared: number; prompts: PromptRegistryStatus["prompts"] }>(
         "/v1/prompts/refresh",
         { method: "POST" }
+      );
+    },
+
+    ingestDocument({ buffer, fileName, mimeType }) {
+      const form = new FormData();
+      const bytes = new Uint8Array(buffer);
+      form.append("file", new Blob([bytes], { type: mimeType }), fileName);
+      return requestJson<IngestedDocumentResponse>(
+        "/v1/documents/ingest",
+        { method: "POST", body: form },
+        false
+      );
+    },
+
+    embedQuery(text) {
+      return requestJson<{ embedding: number[]; model: string; dimensions: number }>(
+        "/v1/embeddings/query",
+        { method: "POST", body: JSON.stringify({ text }) }
       );
     },
   };

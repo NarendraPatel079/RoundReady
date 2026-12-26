@@ -3,6 +3,7 @@ import { Check, Copy, RotateCcw } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
+import { CitationsList } from "@/features/chat/CitationsList";
 import type {
   AnswerEvaluation,
   InterviewQuestionSet,
@@ -175,7 +176,9 @@ export function MessageBubble({
         )}
 
         {!isUser && !isStreaming && (
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-slate-800">
+          <>
+            <CitationsList citations={message.citations} grounded={message.grounded} />
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-slate-800">
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -201,7 +204,8 @@ export function MessageBubble({
                 {formatTokenLabel(message.meta)}
               </span>
             )}
-          </div>
+            </div>
+          </>
         )}
       </div>
     </article>

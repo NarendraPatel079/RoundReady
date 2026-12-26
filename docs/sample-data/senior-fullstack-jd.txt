@@ -1,0 +1,22 @@
+Sample Job Description — Senior Full-Stack Engineer (Anonymised)
+
+Company: Example Cloud Labs (fictional)
+Location: Remote (overlap 4 hours with UTC)
+
+Role Summary:
+We are looking for a Senior Full-Stack Engineer with 7+ years of experience building reliable web applications with React, TypeScript, Node.js, and MongoDB. Experience integrating LLM APIs, RAG pipelines, and automated evaluations is a strong plus.
+
+Core Requirements:
+- Strong production experience with React 19, TypeScript, and Tailwind CSS.
+- Hands-on API design with Node.js 22+, Express 5, REST APIs, and Server-Sent Events (SSE).
+- Database modeling and indexing in MongoDB Atlas, including per-user data isolation.
+- Security fundamentals: JWT authentication, input validation with Zod, rate limiting, and protecting internal microservice endpoints.
+- Testing discipline with Vitest, Supertest, and React Testing Library.
+
+Interview Process (3 Rounds):
+1. Round 1 (45 min): JavaScript, React rendering, and async cancellation deep dive.
+2. Round 2 (60 min): Backend API design, MongoDB indexing, and RAG architecture trade-offs.
+3. Round 3 (45 min): Behavioral discussion focused on mentoring, ownership, and debugging production incidents.
+
+Target Compensation Note:
+Internal sample rubric emphasizes clear trade-off reasoning over memorizing syntax.

@@ -4,12 +4,14 @@ import { createApp } from "#app";
 import type { AppConfig } from "#config";
 import type {
   ChatRepository,
+  ChunkRepository,
+  FileRepository,
   MessageRepository,
   UsageRepository,
   UserRepository,
 } from "#repositories/mongoRepositories";
 import type { AiClient } from "#services/aiClientService";
-import type { ChatRecord, MessageRecord, StoredUser } from "#types/domain";
+import type { ChatRecord, ChunkRecord, FileRecord, MessageRecord, StoredUser } from "#types/domain";
 
 const testConfig: AppConfig = {
   port: 8101,
@@ -27,6 +29,11 @@ const testConfig: AppConfig = {
   maxContextMessages: 12,
   llmChatTemperature: 0.7,
   llmScoreTemperature: 0.2,
+  maxFileSizeMb: 5,
+  maxFilesPerUser: 10,
+  ragTopK: 5,
+  ragMinScore: 0.55,
+  vectorIndexName: "vector_index",
 };
 
 function createTestHarness() {
@@ -34,6 +41,8 @@ function createTestHarness() {
   const users: StoredUser[] = [];
   const chats: ChatRecord[] = [];
   const messages: MessageRecord[] = [];
+  const files: FileRecord[] = [];
+  const chunks: ChunkRecord[] = [];
   const usage = new Map<string, number>();
 
   const userRepo: UserRepository = {
@@ -208,10 +217,88 @@ function createTestHarness() {
       cleared: 1,
       prompts: [],
     })),
+    ingestDocument: vi.fn(async () => ({
+      fileName: "notes.md",
+      sectionCount: 1,
+      embeddingModel: "mock-embedding",
+      dimensions: 3,
+      chunks: [{ chunkIndex: 0, section: "Intro", text: "Hello", embedding: [1, 0, 0] }],
+    })),
+    embedQuery: vi.fn(async () => ({
+      embedding: [1, 0, 0],
+      model: "mock-embedding",
+      dimensions: 3,
+    })),
+  };
+
+  const fileRepo: FileRepository = {
+    async countByUser(userId) {
+      return files.filter((f) => f.userId === userId).length;
+    },
+    async listByChatForUser(chatId, userId) {
+      return files.filter((f) => f.chatId === chatId && f.userId === userId);
+    },
+    async findByIdForUser(fileId, userId) {
+      return files.find((f) => f.id === fileId && f.userId === userId) ?? null;
+    },
+    async create(input) {
+      const f: FileRecord = { id: `f${idCounter++}`, ...input, createdAt: new Date().toISOString() };
+      files.push(f);
+      return f;
+    },
+    async deleteForUser(fileId, userId) {
+      const idx = files.findIndex((f) => f.id === fileId && f.userId === userId);
+      if (idx === -1) return false;
+      files.splice(idx, 1);
+      return true;
+    },
+    async deleteAllByChatForUser(chatId, userId) {
+      for (let i = files.length - 1; i >= 0; i -= 1) {
+        if (files[i].chatId === chatId && files[i].userId === userId) files.splice(i, 1);
+      }
+    },
+  };
+
+  const chunkRepo: ChunkRepository = {
+    async insertMany(items) {
+      chunks.push(...items);
+    },
+    async deleteByFileForUser(fileId, userId) {
+      let removed = 0;
+      for (let i = chunks.length - 1; i >= 0; i -= 1) {
+        if (chunks[i].fileId === fileId && chunks[i].userId === userId) {
+          chunks.splice(i, 1);
+          removed += 1;
+        }
+      }
+      return removed;
+    },
+    async deleteByChatForUser(chatId, userId) {
+      let removed = 0;
+      for (let i = chunks.length - 1; i >= 0; i -= 1) {
+        if (chunks[i].chatId === chatId && chunks[i].userId === userId) {
+          chunks.splice(i, 1);
+          removed += 1;
+        }
+      }
+      return removed;
+    },
+    async searchSimilarForUser() {
+      return [];
+    },
   };
 
   return {
-    app: createApp({ config: testConfig, userRepo, chatRepo, messageRepo, usageRepo, aiClient }),
+    app: createApp({
+      config: testConfig,
+      userRepo,
+      chatRepo,
+      messageRepo,
+      usageRepo,
+      fileRepo,
+      chunkRepo,
+      aiClient,
+    }),
     aiClient,
   };
 }

@@ -1,12 +1,15 @@
 import type { Request, Response } from "express";
 import type {
   ChatRepository,
+  ChunkRepository,
+  FileRepository,
   MessageRepository,
   UsageRepository,
 } from "#repositories/mongoRepositories";
-import type { AiClient } from "#services/aiClientService";
+import type { AiClient, StreamContextChunk } from "#services/aiClientService";
 import type {
   AnswerEvaluation,
+  Citation,
   InterviewQuestionSet,
   MessageMeta,
   MessageRecord,
@@ -19,11 +22,16 @@ interface ChatControllerDeps {
   chatRepo: ChatRepository;
   messageRepo: MessageRepository;
   usageRepo: UsageRepository;
+  fileRepo: FileRepository;
+  chunkRepo: ChunkRepository;
   aiClient: AiClient;
   maxMessagesPerDay: number;
   maxContextMessages: number;
   defaultChatTemperature: number;
   defaultScoreTemperature: number;
+  ragTopK: number;
+  ragMinScore: number;
+  vectorIndexName: string;
 }
 
 function formatQuestionsMarkdown(data: InterviewQuestionSet): string {
@@ -107,6 +115,50 @@ export function createChatController(deps: ChatControllerDeps) {
       deps.maxContextMessages
     );
 
+    let ragEnabled = false;
+    let ragLowConfidence = false;
+    let contextChunks: StreamContextChunk[] = [];
+    let citations: Citation[] = [];
+
+    const attachedFiles = await deps.fileRepo.listByChatForUser(chatId, userId);
+    const latestUserText =
+      [...history].reverse().find((m) => m.role === "user")?.content ?? "";
+
+    if (attachedFiles.length > 0 && latestUserText) {
+      ragEnabled = true;
+      try {
+        const embedded = await deps.aiClient.embedQuery(latestUserText);
+        const matches = await deps.chunkRepo.searchSimilarForUser({
+          userId,
+          chatId,
+          queryEmbedding: embedded.embedding,
+          topK: deps.ragTopK,
+          vectorIndexName: deps.vectorIndexName,
+        });
+        const relevant = matches.filter((m) => m.score >= deps.ragMinScore);
+        if (relevant.length === 0) {
+          ragLowConfidence = true;
+        } else {
+          contextChunks = relevant.map((m) => ({
+            file_name: m.fileName,
+            section: m.section,
+            text: m.text,
+            score: Number(m.score.toFixed(4)),
+          }));
+          citations = relevant.map((m) => ({
+            fileId: m.fileId,
+            fileName: m.fileName,
+            section: m.section,
+            snippet: m.text.length > 240 ? `${m.text.slice(0, 237)}…` : m.text,
+            score: Number(m.score.toFixed(4)),
+          }));
+        }
+      } catch (err) {
+        await deps.usageRepo.refund(userId, dateKey);
+        throw err;
+      }
+    }
+
     const abortController = new AbortController();
     req.on("close", () => {
       if (!res.writableEnded) {
@@ -120,6 +172,9 @@ export function createChatController(deps: ChatControllerDeps) {
         messages: toContextMessages(history),
         temperature,
         signal: abortController.signal,
+        ragEnabled,
+        contextChunks,
+        ragLowConfidence,
       });
     } catch (err) {
       await deps.usageRepo.refund(userId, dateKey);
@@ -131,10 +186,14 @@ export function createChatController(deps: ChatControllerDeps) {
     res.setHeader("Connection", "keep-alive");
     res.flushHeaders?.();
 
+    const grounded = ragEnabled ? !ragLowConfidence && citations.length > 0 : undefined;
+
     writeSseEvent(res, "start", {
       userMessage: params.userMessage ?? null,
       updatedTitle: params.updatedTitle ?? null,
       usage: { usedToday, limitPerDay: deps.maxMessagesPerDay, dateKey },
+      citations,
+      grounded: grounded ?? null,
     });
 
     const reader = upstream.body?.getReader();
@@ -176,8 +235,13 @@ export function createChatController(deps: ChatControllerDeps) {
                 : undefined,
             fallbackUsed:
               typeof payload.fallbackUsed === "boolean" ? payload.fallbackUsed : undefined,
+            grounded: typeof payload.grounded === "boolean" ? payload.grounded : grounded,
           };
-          writeSseEvent(res, "meta", payload);
+          writeSseEvent(res, "meta", {
+            ...payload,
+            citations,
+            ...(grounded !== undefined ? { grounded } : {}),
+          });
         } else if (eventName === "error") {
           streamError = String(payload.message ?? "AI streaming error");
           writeSseEvent(res, "error", payload);
@@ -220,6 +284,8 @@ export function createChatController(deps: ChatControllerDeps) {
         kind: "text",
         content: fullText.trimEnd(),
         meta: meta ? { ...meta, stopped } : undefined,
+        citations: citations.length > 0 ? citations : undefined,
+        grounded,
       });
       await deps.chatRepo.touch(chatId, userId);
       writeSseEvent(res, "done", { assistantMessage: savedAssistant, stopped });
@@ -270,7 +336,11 @@ export function createChatController(deps: ChatControllerDeps) {
 
     async deleteChat(req: Request, res: Response): Promise<void> {
       const { userId, chat } = await requireOwnedChat(req);
-      await deps.messageRepo.deleteAllByChatForUser(chat.id, userId);
+      await Promise.all([
+        deps.chunkRepo.deleteByChatForUser(chat.id, userId),
+        deps.fileRepo.deleteAllByChatForUser(chat.id, userId),
+        deps.messageRepo.deleteAllByChatForUser(chat.id, userId),
+      ]);
       await deps.chatRepo.deleteForUser(chat.id, userId);
       res.json({ status: "deleted", chatId: chat.id });
     },

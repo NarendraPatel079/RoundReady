@@ -3,17 +3,21 @@ import express, { type Express } from "express";
 import type { AppConfig } from "#config";
 import { createAuthController } from "#controllers/authController";
 import { createChatController } from "#controllers/chatController";
+import { createFileController } from "#controllers/fileController";
 import { errorHandler, notFoundHandler } from "#middleware/errorHandler";
 import { createRequireAuth } from "#middleware/requireAuth";
 import {
   createMongoRepositories,
   type ChatRepository,
+  type ChunkRepository,
+  type FileRepository,
   type MessageRepository,
   type UsageRepository,
   type UserRepository,
 } from "#repositories/mongoRepositories";
 import { createAuthRouter } from "#routes/authRoutes";
 import { createChatRouter } from "#routes/chatRoutes";
+import { createFileRouter } from "#routes/fileRoutes";
 import { createPromptRouter } from "#routes/promptRoutes";
 import { createAiClient, type AiClient } from "#services/aiClientService";
 import { createAuthService } from "#services/authService";
@@ -25,6 +29,8 @@ export interface AppDependencies {
   chatRepo?: ChatRepository;
   messageRepo?: MessageRepository;
   usageRepo?: UsageRepository;
+  fileRepo?: FileRepository;
+  chunkRepo?: ChunkRepository;
   aiClient?: AiClient;
 }
 
@@ -92,6 +98,8 @@ export function createApp({
   chatRepo,
   messageRepo,
   usageRepo,
+  fileRepo,
+  chunkRepo,
   aiClient,
 }: AppDependencies): Express {
   const app = express();
@@ -134,12 +142,14 @@ export function createApp({
     });
   });
 
-  const defaultRepos =
-    userRepo && chatRepo && messageRepo && usageRepo ? null : createMongoRepositories();
+  const needsMongo = !(userRepo && chatRepo && messageRepo && usageRepo && fileRepo && chunkRepo);
+  const defaultRepos = needsMongo ? createMongoRepositories() : null;
   const resolvedUserRepo = userRepo ?? defaultRepos!.userRepo;
   const resolvedChatRepo = chatRepo ?? defaultRepos!.chatRepo;
   const resolvedMessageRepo = messageRepo ?? defaultRepos!.messageRepo;
   const resolvedUsageRepo = usageRepo ?? defaultRepos!.usageRepo;
+  const resolvedFileRepo = fileRepo ?? defaultRepos!.fileRepo;
+  const resolvedChunkRepo = chunkRepo ?? defaultRepos!.chunkRepo;
 
   const resolvedAiClient =
     aiClient ??
@@ -165,15 +175,29 @@ export function createApp({
     chatRepo: resolvedChatRepo,
     messageRepo: resolvedMessageRepo,
     usageRepo: resolvedUsageRepo,
+    fileRepo: resolvedFileRepo,
+    chunkRepo: resolvedChunkRepo,
     aiClient: resolvedAiClient,
     maxMessagesPerDay: config.maxMessagesPerDay,
     maxContextMessages: config.maxContextMessages,
     defaultChatTemperature: config.llmChatTemperature,
     defaultScoreTemperature: config.llmScoreTemperature,
+    ragTopK: config.ragTopK,
+    ragMinScore: config.ragMinScore,
+    vectorIndexName: config.vectorIndexName,
+  });
+  const fileController = createFileController({
+    chatRepo: resolvedChatRepo,
+    fileRepo: resolvedFileRepo,
+    chunkRepo: resolvedChunkRepo,
+    aiClient: resolvedAiClient,
+    maxFilesPerUser: config.maxFilesPerUser,
+    maxFileSizeMb: config.maxFileSizeMb,
   });
 
   app.use("/api/auth", createAuthRouter(authController, requireAuth));
   app.use("/api/chats", createChatRouter(chatController, requireAuth));
+  app.use("/api/files", createFileRouter(fileController, requireAuth, config.maxFileSizeMb));
   app.use("/api/prompts", createPromptRouter(resolvedAiClient, requireAuth));
 
   app.use(notFoundHandler);

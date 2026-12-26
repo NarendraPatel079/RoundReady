@@ -40,6 +40,16 @@ services:
         value: https://aws.api.smith.langchain.com
       - key: LANGSMITH_PROMPT_OWNER
         value: ""
+      - key: EMBEDDING_PROVIDER
+        value: gemini
+      - key: EMBEDDING_MODEL
+        value: gemini-embedding-001
+      - key: EMBEDDING_DIMENSIONS
+        value: "768"
+      - key: RAG_CHUNK_SIZE
+        value: "1000"
+      - key: RAG_CHUNK_OVERLAP
+        value: "200"
       # Set secrets in Render dashboard (never commit real values)
       - key: GEMINI_API_KEY
         sync: false
@@ -74,6 +84,16 @@ services:
         value: "0.7"
       - key: LLM_SCORE_TEMPERATURE
         value: "0.2"
+      - key: MAX_FILE_SIZE_MB
+        value: "5"
+      - key: MAX_FILES_PER_USER
+        value: "10"
+      - key: RAG_TOP_K
+        value: "5"
+      - key: RAG_MIN_SCORE
+        value: "0.55"
+      - key: VECTOR_INDEX_NAME
+        value: vector_index
       # Set in Render dashboard (never commit real values)
       - key: AI_SERVICE_URL
         sync: false

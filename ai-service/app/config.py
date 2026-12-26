@@ -43,6 +43,13 @@ class Settings(BaseSettings):
     langsmith_endpoint: str = "https://aws.api.smith.langchain.com"
     langsmith_prompt_owner: str = ""
 
+    # Phase 3: RAG embeddings & chunking
+    embedding_provider: str = "gemini"
+    embedding_model: str = "gemini-embedding-001"
+    embedding_dimensions: int = 768
+    rag_chunk_size: int = 1000
+    rag_chunk_overlap: int = 200
+
     def model_post_init(self, __context: object) -> None:
         default_name, default_version = _load_app_metadata()
         if not self.app_name:

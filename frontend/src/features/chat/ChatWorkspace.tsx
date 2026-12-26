@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Menu, Sparkles } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
+import { Menu, Sparkles, Upload } from "lucide-react";
 import {
   createChat,
   deleteChat,
@@ -11,6 +11,7 @@ import {
   scoreAnswer,
   streamChatMessage,
 } from "@/api/chatApi";
+import { deleteFile, listFiles, uploadFile } from "@/api/fileApi";
 import { APP_NAME } from "@/config";
 import { ChatSidebar } from "@/features/chat/ChatSidebar";
 import { Composer, type CoachingPanelMode } from "@/features/chat/Composer";
@@ -18,6 +19,9 @@ import { MessageBubble } from "@/features/chat/MessageBubble";
 import { PromptsPopover } from "@/features/chat/PromptsPopover";
 import type {
   ChatRecord,
+  Citation,
+  FileQuota,
+  FileRecord,
   MessageRecord,
   PublicUser,
   UsageSummary,
@@ -31,6 +35,12 @@ interface ChatWorkspaceProps {
   onLogout: () => void;
 }
 
+const DEFAULT_FILE_QUOTA: FileQuota = {
+  usedFiles: 0,
+  maxFilesPerUser: 10,
+  maxFileSizeMb: 5,
+};
+
 export function ChatWorkspace({
   token,
   user,
@@ -40,6 +50,12 @@ export function ChatWorkspace({
   const [chats, setChats] = useState<ChatRecord[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [messages, setMessages] = useState<MessageRecord[]>([]);
+  const [files, setFiles] = useState<FileRecord[]>([]);
+  const [fileQuota, setFileQuota] = useState<FileQuota>(DEFAULT_FILE_QUOTA);
+  const [uploadingFileName, setUploadingFileName] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+
   const [usage, setUsage] = useState<UsageSummary>(initialUsage);
   const [temperature, setTemperature] = useState(0.7);
   const [isStreaming, setIsStreaming] = useState(false);
@@ -74,13 +90,19 @@ export function ChatWorkspace({
   useEffect(() => {
     if (!activeChatId) {
       setMessages([]);
+      setFiles([]);
       return;
     }
     const controller = new AbortController();
     void (async () => {
       try {
-        const res = await getChat(token, activeChatId, controller.signal);
-        setMessages(res.messages);
+        const [chatRes, filesRes] = await Promise.all([
+          getChat(token, activeChatId, controller.signal),
+          listFiles(token, activeChatId, controller.signal),
+        ]);
+        setMessages(chatRes.messages);
+        setFiles(filesRes.files);
+        setFileQuota(filesRes.quota);
         setError(null);
       } catch (err) {
         if (!controller.signal.aborted) {
@@ -116,6 +138,7 @@ export function ChatWorkspace({
       setChats((prev) => [created.chat, ...prev]);
       setActiveChatId(created.chat.id);
       setMessages([]);
+      setFiles([]);
     } catch (err) {
       setError(getErrorMessage(err, "Could not create chat"));
     }
@@ -138,11 +161,53 @@ export function ChatWorkspace({
         if (activeChatId === chatId) {
           setActiveChatId(next[0]?.id ?? null);
           setMessages([]);
+          setFiles([]);
         }
         return next;
       });
     } catch (err) {
       setError(getErrorMessage(err, "Could not delete chat"));
+    }
+  };
+
+  const handleUploadFile = async (file: File) => {
+    setError(null);
+    setUploadingFileName(file.name);
+    setUploadProgress(0);
+    try {
+      const chatId = await ensureActiveChat();
+      const res = await uploadFile(token, {
+        chatId,
+        file,
+        onProgress: setUploadProgress,
+      });
+      setFiles((prev) => [...prev, res.file]);
+      setFileQuota(res.quota);
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not upload file"));
+    } finally {
+      setUploadingFileName(null);
+      setUploadProgress(0);
+    }
+  };
+
+  const handleDeleteFile = async (fileId: string) => {
+    setError(null);
+    try {
+      const res = await deleteFile(token, fileId);
+      setFiles((prev) => prev.filter((f) => f.id !== fileId));
+      setFileQuota(res.quota);
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not delete file"));
+    }
+  };
+
+  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const dropped = e.dataTransfer.files?.[0];
+    if (dropped && !uploadingFileName) {
+      void handleUploadFile(dropped);
     }
   };
 
@@ -185,12 +250,19 @@ export function ChatWorkspace({
         userMessage: MessageRecord | null;
         updatedTitle: string | null;
         usage: UsageSummary;
+        citations?: Citation[];
+        grounded?: boolean | null;
       }) => {
         setUsage(data.usage);
+        const enrichedTemp: MessageRecord = {
+          ...tempAssistant,
+          citations: data.citations,
+          grounded: typeof data.grounded === "boolean" ? data.grounded : undefined,
+        };
         if (data.userMessage) {
           setMessages((prev) => {
             const withoutTemp = prev.filter((m) => m.id !== tempAssistantId);
-            return [...withoutTemp, data.userMessage!, tempAssistant];
+            return [...withoutTemp, data.userMessage!, enrichedTemp];
           });
         }
         if (data.updatedTitle) {
@@ -300,7 +372,29 @@ export function ChatWorkspace({
   const lastMessageId = messages[messages.length - 1]?.id;
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-50">
+    <div
+      className="relative flex h-screen overflow-hidden bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-50"
+      onDragOver={(e) => {
+        e.preventDefault();
+        setIsDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setIsDragging(false);
+      }}
+      onDrop={handleDrop}
+    >
+      {isDragging && (
+        <div className="pointer-events-none absolute inset-0 z-50 grid place-items-center bg-blue-600/15 backdrop-blur-[2px]">
+          <div className="flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-blue-500 bg-white px-8 py-6 text-center shadow-xl dark:bg-slate-900">
+            <Upload className="h-8 w-8 text-blue-600 dark:text-blue-400" />
+            <p className="text-sm font-bold">Drop your file to attach it to this chat</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              PDF, DOCX, TXT, or MD · max {fileQuota.maxFileSizeMb} MB
+            </p>
+          </div>
+        </div>
+      )}
+
       <ChatSidebar
         user={user}
         usage={usage}
@@ -350,7 +444,7 @@ export function ChatWorkspace({
                 </div>
                 <h2 className="text-lg font-bold">Ready for your next round?</h2>
                 <p className="mx-auto mt-1 max-w-md text-sm text-slate-600 dark:text-slate-400">
-                  Ask a technical question, generate structured interview questions, or paste an answer to get scored with concrete gaps.
+                  Drop study notes or a job description here (PDF, DOCX, TXT, MD), ask a question, or generate and score interview answers.
                 </p>
               </div>
             ) : (
@@ -396,6 +490,12 @@ export function ChatWorkspace({
           panelMode={panelMode}
           onPanelModeChange={setPanelMode}
           scorePrefill={scorePrefill}
+          files={files}
+          fileQuota={fileQuota}
+          uploadingFileName={uploadingFileName}
+          uploadProgress={uploadProgress}
+          onUploadFile={handleUploadFile}
+          onDeleteFile={handleDeleteFile}
         />
       </div>
     </div>

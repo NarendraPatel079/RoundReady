@@ -20,6 +20,14 @@ export interface ChatRecord {
 export type MessageRole = "user" | "assistant";
 export type MessageKind = "text" | "questions" | "evaluation";
 
+export interface Citation {
+  fileId: string;
+  fileName: string;
+  section: string;
+  snippet: string;
+  score: number;
+}
+
 export interface MessageMeta {
   model: string;
   temperature: number;
@@ -31,6 +39,39 @@ export interface MessageMeta {
   promptVersion?: string;
   promptSource?: "remote" | "local";
   fallbackUsed?: boolean;
+  grounded?: boolean;
+}
+
+export interface FileRecord {
+  id: string;
+  userId: string;
+  chatId: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  sectionCount: number;
+  chunkCount: number;
+  createdAt: string;
+}
+
+export interface ChunkRecord {
+  id?: string;
+  userId: string;
+  fileId: string;
+  chatId: string;
+  fileName: string;
+  section: string;
+  chunkIndex: number;
+  text: string;
+  embedding: number[];
+}
+
+export interface RetrievedChunkMatch {
+  fileId: string;
+  fileName: string;
+  section: string;
+  text: string;
+  score: number;
 }
 
 export interface PromptStatusItem {
@@ -83,6 +124,8 @@ export interface MessageRecord {
   content: string;
   structuredData?: InterviewQuestionSet | AnswerEvaluation;
   meta?: MessageMeta;
+  citations?: Citation[];
+  grounded?: boolean;
   createdAt: string;
 }
 

@@ -18,11 +18,21 @@ export interface AppConfig {
   maxContextMessages: number;
   llmChatTemperature: number;
   llmScoreTemperature: number;
+  maxFileSizeMb: number;
+  maxFilesPerUser: number;
+  ragTopK: number;
+  ragMinScore: number;
+  vectorIndexName: string;
 }
 
-function parseTemperature(value: string | undefined, fallback: number): number {
+function parseBoundedFloat(
+  value: string | undefined,
+  fallback: number,
+  min: number,
+  max: number
+): number {
   const parsed = Number.parseFloat(value ?? "");
-  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 1.5) {
+  if (!Number.isFinite(parsed) || parsed < min || parsed > max) {
     return fallback;
   }
   return parsed;
@@ -60,7 +70,12 @@ export function loadConfig(): AppConfig {
     jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? "7d",
     maxMessagesPerDay: parsePositiveInt(process.env.MAX_MESSAGES_PER_DAY, 30),
     maxContextMessages: parsePositiveInt(process.env.MAX_CONTEXT_MESSAGES, 12),
-    llmChatTemperature: parseTemperature(process.env.LLM_CHAT_TEMPERATURE, 0.7),
-    llmScoreTemperature: parseTemperature(process.env.LLM_SCORE_TEMPERATURE, 0.2),
+    llmChatTemperature: parseBoundedFloat(process.env.LLM_CHAT_TEMPERATURE, 0.7, 0, 1.5),
+    llmScoreTemperature: parseBoundedFloat(process.env.LLM_SCORE_TEMPERATURE, 0.2, 0, 1.5),
+    maxFileSizeMb: parsePositiveInt(process.env.MAX_FILE_SIZE_MB, 5),
+    maxFilesPerUser: parsePositiveInt(process.env.MAX_FILES_PER_USER, 10),
+    ragTopK: parsePositiveInt(process.env.RAG_TOP_K, 5),
+    ragMinScore: parseBoundedFloat(process.env.RAG_MIN_SCORE, 0.55, 0, 1),
+    vectorIndexName: process.env.VECTOR_INDEX_NAME ?? "vector_index",
   };
 }

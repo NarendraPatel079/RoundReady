@@ -2,6 +2,7 @@ import { ApiError, apiRequest } from "@/api/client";
 import { API_BASE_URL } from "@/config";
 import type {
   ChatRecord,
+  Citation,
   MessageMeta,
   MessageRecord,
   UsageSummary,
@@ -30,9 +31,11 @@ export interface StreamHandlers {
     userMessage: MessageRecord | null;
     updatedTitle: string | null;
     usage: UsageSummary;
+    citations?: Citation[];
+    grounded?: boolean | null;
   }) => void;
   onDelta?: (text: string) => void;
-  onMeta?: (meta: MessageMeta) => void;
+  onMeta?: (meta: MessageMeta & { citations?: Citation[]; grounded?: boolean }) => void;
   onDone?: (data: { assistantMessage: MessageRecord | null; stopped: boolean }) => void;
   onError?: (message: string) => void;
 }

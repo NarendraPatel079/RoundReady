@@ -175,6 +175,7 @@ Open `http://localhost:8100`.
 *Last updated: 2026-12-24*
 
 ## Change history
+- `2026-12-26` (Phase 3): Added RAG/embedding env var placeholders (`EMBEDDING_*`, `RAG_*`, `MAX_FILE_*`, `VECTOR_INDEX_NAME`) to `.env.example` and `render.yaml` (see [03-rag.md](./03-rag.md)).
 - `2026-12-25` (Phase 2): Added `PROMPT_REGISTRY_SOURCE` (`local` | `remote`), `PROMPT_VERSION_REF`, `PROMPT_CACHE_TTL_SECONDS`, and LangSmith tracing placeholders to `.env.example` and `render.yaml` (see [02-prompts-tracing.md](./02-prompts-tracing.md)).
 - `2026-12-25` (Phase 1): Extended `render.yaml`, `.env.example`, and all three services for auth, MongoDB Atlas M0, Gemini (`google-genai`), internal service key (`X-Internal-Key`), and streaming chat (see [01-llm-basics.md](./01-llm-basics.md)). Replaced the Phase 0 status page at `/` with the auth gate and chat workspace (`GET /health` and `GET /api/health` remain unchanged).
 - `2026-12-24` (Phase 0 conventions update): Switched frontend styling to Tailwind CSS v4 (`@tailwindcss/vite`, removed `App.css`), added path alias imports (`#` subpath imports in `backend/`, `@/` and `@app-config` in `frontend/`), extracted atomic `utils/` folders in both services with unit tests, and added `.agents/skills/js-conventions/SKILL.md`.

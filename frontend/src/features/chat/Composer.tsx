@@ -1,12 +1,15 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   Award,
   HelpCircle,
+  Paperclip,
   Send,
   SlidersHorizontal,
   Square,
   X,
 } from "lucide-react";
+import { FileAttachmentsBar } from "@/features/chat/FileAttachmentsBar";
+import type { FileQuota, FileRecord } from "@/types/chat";
 
 export type CoachingPanelMode =
   | null
@@ -34,6 +37,12 @@ interface ComposerProps {
   panelMode: CoachingPanelMode;
   onPanelModeChange: (mode: CoachingPanelMode) => void;
   scorePrefill: { question: string; topic: string };
+  files: FileRecord[];
+  fileQuota: FileQuota;
+  uploadingFileName: string | null;
+  uploadProgress: number;
+  onUploadFile: (file: File) => Promise<void>;
+  onDeleteFile: (fileId: string) => Promise<void>;
 }
 
 export function Composer({
@@ -48,9 +57,16 @@ export function Composer({
   panelMode,
   onPanelModeChange,
   scorePrefill,
+  files,
+  fileQuota,
+  uploadingFileName,
+  uploadProgress,
+  onUploadFile,
+  onDeleteFile,
 }: ComposerProps) {
   const [text, setText] = useState("");
   const [showSettings, setShowSettings] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [qTopic, setQTopic] = useState("React Hooks");
   const [qRole, setQRole] = useState("Senior Frontend Engineer");
@@ -107,7 +123,34 @@ export function Composer({
   return (
     <div className="border-t border-slate-200 bg-white px-3 py-3 sm:px-5 dark:border-slate-800 dark:bg-slate-900">
       <div className="mx-auto max-w-3xl space-y-2.5">
+        <FileAttachmentsBar
+          files={files}
+          quota={fileQuota}
+          uploadingFileName={uploadingFileName}
+          uploadProgress={uploadProgress}
+          onDeleteFile={onDeleteFile}
+        />
         <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,.docx,.txt,.md"
+            className="hidden"
+            onChange={(e) => {
+              const selected = e.target.files?.[0];
+              if (selected) void onUploadFile(selected);
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={Boolean(uploadingFileName)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-60 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            <Paperclip className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+            Attach file
+          </button>
           <button
             type="button"
             onClick={() => onPanelModeChange(panelMode === "questions" ? null : "questions")}

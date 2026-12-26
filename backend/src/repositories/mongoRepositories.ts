@@ -1,17 +1,24 @@
 import { ChatModel } from "#models/chatModel";
+import { ChunkModel } from "#models/chunkModel";
 import { DailyUsageModel } from "#models/dailyUsageModel";
+import { FileModel } from "#models/fileModel";
 import { MessageModel } from "#models/messageModel";
 import { UserModel } from "#models/userModel";
 import type {
   AnswerEvaluation,
   ChatRecord,
+  ChunkRecord,
+  Citation,
+  FileRecord,
   InterviewQuestionSet,
   MessageKind,
   MessageMeta,
   MessageRecord,
   MessageRole,
+  RetrievedChunkMatch,
   StoredUser,
 } from "#types/domain";
+import { cosineSimilarity } from "#utils/cosineSimilarity";
 import { HttpError } from "#utils/httpError";
 
 export interface UserRepository {
@@ -37,6 +44,8 @@ export interface CreateMessageInput {
   content: string;
   structuredData?: InterviewQuestionSet | AnswerEvaluation;
   meta?: MessageMeta;
+  citations?: Citation[];
+  grounded?: boolean;
 }
 
 export interface MessageRepository {
@@ -51,6 +60,28 @@ export interface UsageRepository {
   getCount(userId: string, dateKey: string): Promise<number>;
   tryConsume(userId: string, dateKey: string, limit: number): Promise<{ allowed: boolean; count: number }>;
   refund(userId: string, dateKey: string): Promise<void>;
+}
+
+export interface FileRepository {
+  countByUser(userId: string): Promise<number>;
+  listByChatForUser(chatId: string, userId: string): Promise<FileRecord[]>;
+  findByIdForUser(fileId: string, userId: string): Promise<FileRecord | null>;
+  create(input: Omit<FileRecord, "id" | "createdAt">): Promise<FileRecord>;
+  deleteForUser(fileId: string, userId: string): Promise<boolean>;
+  deleteAllByChatForUser(chatId: string, userId: string): Promise<void>;
+}
+
+export interface ChunkRepository {
+  insertMany(chunks: ChunkRecord[]): Promise<void>;
+  deleteByFileForUser(fileId: string, userId: string): Promise<number>;
+  deleteByChatForUser(chatId: string, userId: string): Promise<number>;
+  searchSimilarForUser(params: {
+    userId: string;
+    chatId: string;
+    queryEmbedding: number[];
+    topK: number;
+    vectorIndexName: string;
+  }): Promise<RetrievedChunkMatch[]>;
 }
 
 function toIso(value: unknown): string {
@@ -98,6 +129,8 @@ function mapMessage(doc: {
   content: string;
   structuredData?: InterviewQuestionSet | AnswerEvaluation;
   meta?: MessageMeta;
+  citations?: Citation[];
+  grounded?: boolean;
   createdAt?: Date;
 }): MessageRecord {
   return {
@@ -109,6 +142,32 @@ function mapMessage(doc: {
     content: doc.content,
     structuredData: doc.structuredData,
     meta: doc.meta,
+    citations: doc.citations,
+    grounded: doc.grounded,
+    createdAt: toIso(doc.createdAt),
+  };
+}
+
+function mapFile(doc: {
+  _id: unknown;
+  userId: string;
+  chatId: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  sectionCount?: number;
+  chunkCount?: number;
+  createdAt?: Date;
+}): FileRecord {
+  return {
+    id: String(doc._id),
+    userId: doc.userId,
+    chatId: doc.chatId,
+    fileName: doc.fileName,
+    mimeType: doc.mimeType,
+    sizeBytes: doc.sizeBytes,
+    sectionCount: doc.sectionCount ?? 1,
+    chunkCount: doc.chunkCount ?? 0,
     createdAt: toIso(doc.createdAt),
   };
 }
@@ -118,6 +177,8 @@ export function createMongoRepositories(): {
   chatRepo: ChatRepository;
   messageRepo: MessageRepository;
   usageRepo: UsageRepository;
+  fileRepo: FileRepository;
+  chunkRepo: ChunkRepository;
 } {
   const userRepo: UserRepository = {
     async findByEmail(email) {
@@ -261,5 +322,117 @@ export function createMongoRepositories(): {
     },
   };
 
-  return { userRepo, chatRepo, messageRepo, usageRepo };
+  const fileRepo: FileRepository = {
+    async countByUser(userId) {
+      return FileModel.countDocuments({ userId });
+    },
+    async listByChatForUser(chatId, userId) {
+      const docs = await FileModel.find({ chatId, userId }).sort({ createdAt: 1 }).lean();
+      return docs.map((d) => mapFile(d as never));
+    },
+    async findByIdForUser(fileId, userId) {
+      try {
+        const doc = await FileModel.findOne({ _id: fileId, userId }).lean();
+        return doc ? mapFile(doc as never) : null;
+      } catch {
+        return null;
+      }
+    },
+    async create(input) {
+      const doc = await FileModel.create(input);
+      return mapFile(doc.toObject() as never);
+    },
+    async deleteForUser(fileId, userId) {
+      try {
+        const result = await FileModel.deleteOne({ _id: fileId, userId });
+        return result.deletedCount > 0;
+      } catch {
+        return false;
+      }
+    },
+    async deleteAllByChatForUser(chatId, userId) {
+      await FileModel.deleteMany({ chatId, userId });
+    },
+  };
+
+  const chunkRepo: ChunkRepository = {
+    async insertMany(chunks) {
+      if (chunks.length === 0) return;
+      await ChunkModel.insertMany(chunks);
+    },
+    async deleteByFileForUser(fileId, userId) {
+      const result = await ChunkModel.deleteMany({ fileId, userId });
+      return result.deletedCount ?? 0;
+    },
+    async deleteByChatForUser(chatId, userId) {
+      const result = await ChunkModel.deleteMany({ chatId, userId });
+      return result.deletedCount ?? 0;
+    },
+    async searchSimilarForUser({ userId, chatId, queryEmbedding, topK, vectorIndexName }) {
+      const runCosineFallback = async (reason: string): Promise<RetrievedChunkMatch[]> => {
+        const docs = await ChunkModel.find({ userId, chatId }).lean();
+        const ranked = docs
+          .map((d) => {
+            const chunk = d as {
+              fileId: string;
+              fileName: string;
+              section: string;
+              text: string;
+              embedding: number[];
+            };
+            return {
+              fileId: chunk.fileId,
+              fileName: chunk.fileName,
+              section: chunk.section,
+              text: chunk.text,
+              score: cosineSimilarity(queryEmbedding, chunk.embedding),
+            };
+          })
+          .sort((a, b) => b.score - a.score)
+          .slice(0, topK);
+
+        const topScore = ranked[0]?.score ?? 0;
+        console.warn(
+          `RAG cosine fallback (${reason}): scanned=${docs.length}, topScore=${topScore.toFixed(4)}`
+        );
+        return ranked;
+      };
+
+      try {
+        const docs = await ChunkModel.aggregate<RetrievedChunkMatch>([
+          {
+            $vectorSearch: {
+              index: vectorIndexName,
+              path: "embedding",
+              queryVector: queryEmbedding,
+              numCandidates: Math.max(topK * 10, 50),
+              limit: topK,
+              filter: { userId, chatId },
+            },
+          },
+          {
+            $project: {
+              _id: 0,
+              fileId: 1,
+              fileName: 1,
+              section: 1,
+              text: 1,
+              score: { $meta: "vectorSearchScore" },
+            },
+          },
+        ]);
+
+        if (docs.length > 0) {
+          return docs;
+        }
+        // MongoDB Atlas $vectorSearch silently returns [] if the index is missing or still building.
+        return await runCosineFallback(`$vectorSearch index "${vectorIndexName}" returned 0 hits`);
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : String(err);
+        return await runCosineFallback(`$vectorSearch error: ${reason}`);
+      }
+    },
+  };
+
+  return { userRepo, chatRepo, messageRepo, usageRepo, fileRepo, chunkRepo };
 }
