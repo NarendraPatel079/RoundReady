@@ -1,0 +1,210 @@
+[
+  {
+    "id": "rag-react-abort-controller",
+    "category": "rag",
+    "description": "Retrieves AbortController cleanup section from Markdown notes and checks citation contract.",
+    "inputs": {
+      "fileName": "react-notes.md",
+      "documentText": "# React Hooks Cleanup\nUse AbortController inside useEffect to cancel in-flight fetch calls when a component unmounts or dependencies change.\n\n# State Batching\nReact 18+ batches state updates inside promises, timeouts, and native event handlers automatically.",
+      "query": "How do I cancel an in-flight fetch call inside useEffect using AbortController?",
+      "answerable": true,
+      "simulatedAnswer": "Pass an AbortController signal to fetch inside useEffect and call controller.abort() in the cleanup function [react-notes.md — React Hooks Cleanup]."
+    },
+    "reference_outputs": {
+      "expected_section": "React Hooks Cleanup",
+      "expected_file": "react-notes.md",
+      "must_contain_phrase": "[react-notes.md — React Hooks Cleanup]",
+      "answerable": true
+    }
+  },
+  {
+    "id": "rag-node-event-loop",
+    "category": "rag",
+    "description": "Retrieves Node.js Event Loop section and verifies inline citation.",
+    "inputs": {
+      "fileName": "node-notes.md",
+      "documentText": "# Node.js Event Loop\nHeavy synchronous CPU loops block the single JavaScript thread and delay incoming HTTP responses.\n\n# Express 5 Async Errors\nExpress 5 automatically forwards rejected promises from async handlers to centralized error middleware.",
+      "query": "What happens when a heavy synchronous CPU loop runs in Node.js?",
+      "answerable": true,
+      "simulatedAnswer": "A heavy synchronous CPU loop blocks the single thread and delays HTTP responses [node-notes.md — Node.js Event Loop]."
+    },
+    "reference_outputs": {
+      "expected_section": "Node.js Event Loop",
+      "expected_file": "node-notes.md",
+      "must_contain_phrase": "[node-notes.md — Node.js Event Loop]",
+      "answerable": true
+    }
+  },
+  {
+    "id": "rag-redis-caching",
+    "category": "rag",
+    "description": "Retrieves Redis caching section for hot keys and TTLs.",
+    "inputs": {
+      "fileName": "system-design.md",
+      "documentText": "# Caching with Redis\nCache hot read keys in RAM using explicit TTLs and cache-aside invalidation on writes.\n\n# Rate Limiting\nSliding-window counters limit abusive bursts without penalizing steady traffic.",
+      "query": "How should hot read keys be cached in Redis?",
+      "answerable": true,
+      "simulatedAnswer": "Store hot read keys in Redis RAM with explicit TTLs and cache-aside invalidation [system-design.md — Caching with Redis]."
+    },
+    "reference_outputs": {
+      "expected_section": "Caching with Redis",
+      "expected_file": "system-design.md",
+      "must_contain_phrase": "[system-design.md — Caching with Redis]",
+      "answerable": true
+    }
+  },
+  {
+    "id": "rag-vector-prefilter",
+    "category": "rag",
+    "description": "Retrieves MongoDB Atlas vector search user isolation section.",
+    "inputs": {
+      "fileName": "rag-architecture.md",
+      "documentText": "# Vector Search Isolation\nAlways pre-filter MongoDB Atlas $vectorSearch by userId and chatId so chunks never leak between users.\n\n# Chunking Overlap\nAn overlap of 200 characters helps keep sentences split across boundaries searchable.",
+      "query": "Why must MongoDB Atlas vector search pre-filter by userId and chatId?",
+      "answerable": true,
+      "simulatedAnswer": "Pre-filtering $vectorSearch by userId and chatId guarantees chunks never leak across users [rag-architecture.md — Vector Search Isolation]."
+    },
+    "reference_outputs": {
+      "expected_section": "Vector Search Isolation",
+      "expected_file": "rag-architecture.md",
+      "must_contain_phrase": "[rag-architecture.md — Vector Search Isolation]",
+      "answerable": true
+    }
+  },
+  {
+    "id": "rag-missing-graphql",
+    "category": "rag",
+    "description": "Out-of-scope GraphQL federation query must trigger low-confidence I-dont-know refusal.",
+    "inputs": {
+      "fileName": "rest-notes.md",
+      "documentText": "# REST Pagination\nCursor pagination scales better than large OFFSET values on growing tables.\n\n# HTTP Status Codes\nUse 401 for missing authentication and 403 for forbidden access.",
+      "query": "How do you configure Apollo GraphQL Federation subgraphs?",
+      "answerable": false,
+      "simulatedAnswer": "I couldn't find this in your attached files.\n\n**General knowledge:** Apollo Federation composes subgraphs behind a router schema."
+    },
+    "reference_outputs": {
+      "expected_section": null,
+      "expected_file": "rest-notes.md",
+      "must_contain_phrase": "I couldn't find this in your attached files.",
+      "answerable": false
+    }
+  },
+  {
+    "id": "rag-missing-kubernetes",
+    "category": "rag",
+    "description": "Out-of-scope Kubernetes query must trigger low-confidence I-dont-know refusal.",
+    "inputs": {
+      "fileName": "render-notes.md",
+      "documentText": "# Render Blueprint\nFree web services spin down after inactivity and take 30 to 60 seconds to cold-start.\n\n# Static Sites\nConfigure a /* -> /index.html rewrite rule for single-page React apps.",
+      "query": "How do I tune a Kubernetes HorizontalPodAutoscaler with Prometheus metrics?",
+      "answerable": false,
+      "simulatedAnswer": "I couldn't find this in your attached files.\n\n**General knowledge:** Configure a metrics adapter and HPA target utilization."
+    },
+    "reference_outputs": {
+      "expected_section": null,
+      "expected_file": "render-notes.md",
+      "must_contain_phrase": "I couldn't find this in your attached files.",
+      "answerable": false
+    }
+  },
+  {
+    "id": "agent-pause-and-dedupe",
+    "category": "agent",
+    "description": "Starting the revision agent pauses at human_approval and deduplicates topics case-insensitively.",
+    "inputs": {
+      "scenario": "start_only",
+      "weak_topics": ["React Hooks", "redis", "React Hooks", "  "],
+      "hours_per_week": 6,
+      "weeks": 2,
+      "max_retries": 2,
+      "max_steps": 8
+    },
+    "reference_outputs": {
+      "expected_status": "awaiting_approval",
+      "expected_topics": ["React Hooks", "redis"],
+      "expected_total_hours": 12.0,
+      "expected_attempts": 1
+    }
+  },
+  {
+    "id": "agent-schedule-math",
+    "category": "agent",
+    "description": "Checks exact schedule hours calculation for fractional weekly hours.",
+    "inputs": {
+      "scenario": "start_only",
+      "weak_topics": ["System Design", "Node.js"],
+      "hours_per_week": 3.5,
+      "weeks": 3,
+      "max_retries": 2,
+      "max_steps": 8
+    },
+    "reference_outputs": {
+      "expected_status": "awaiting_approval",
+      "expected_topics": ["System Design", "Node.js"],
+      "expected_total_hours": 10.5,
+      "expected_attempts": 1
+    }
+  },
+  {
+    "id": "agent-approve-path",
+    "category": "agent",
+    "description": "Approving a paused revision thread finalizes with status approved.",
+    "inputs": {
+      "scenario": "start_and_resume",
+      "decision": "approve",
+      "weak_topics": ["Redis"],
+      "hours_per_week": 4,
+      "weeks": 2,
+      "max_retries": 2,
+      "max_steps": 8
+    },
+    "reference_outputs": {
+      "expected_status": "approved",
+      "expected_topics": ["Redis"],
+      "expected_total_hours": 8.0,
+      "expected_attempts": 1
+    }
+  },
+  {
+    "id": "agent-reject-path",
+    "category": "agent",
+    "description": "Rejecting a paused revision thread never approves and preserves prior state.",
+    "inputs": {
+      "scenario": "start_and_resume",
+      "decision": "reject",
+      "feedback": "Too intense this week.",
+      "weak_topics": ["RAG"],
+      "hours_per_week": 6,
+      "weeks": 2,
+      "max_retries": 2,
+      "max_steps": 8
+    },
+    "reference_outputs": {
+      "expected_status": "rejected",
+      "expected_topics": ["RAG"],
+      "expected_total_hours": 12.0,
+      "expected_attempts": 1
+    }
+  },
+  {
+    "id": "agent-retry-and-exhaustion",
+    "category": "agent",
+    "description": "Recovers on attempt 2 after transient failure, and halts cleanly when always failing.",
+    "inputs": {
+      "scenario": "retry_recovery",
+      "fail_times": 1,
+      "weak_topics": ["LangGraph"],
+      "hours_per_week": 5,
+      "weeks": 2,
+      "max_retries": 2,
+      "max_steps": 8
+    },
+    "reference_outputs": {
+      "expected_status": "awaiting_approval",
+      "expected_topics": ["LangGraph"],
+      "expected_total_hours": 10.0,
+      "expected_attempts": 2,
+      "exhausted_status": "failed"
+    }
+  }
+]
