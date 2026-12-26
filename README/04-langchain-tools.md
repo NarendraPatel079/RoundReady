@@ -119,4 +119,5 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8102/v1/tools/invoke `
 *Last updated: 2026-12-26*
 
 ## Change history
+- `2026-12-26` (Phase 5): Wrapped `execute_tool_safely()` and all 4 Phase 4 tools inside the official `mcp` 2.x `MCPServer` (`ai-service/app/mcp_server.py`) with zero duplicated business logic (see [05-mcp.md](./05-mcp.md)).
 - `2026-12-26` (Phase 4): Initial guide for LangChain custom `@tool` functions, Pydantic input validation, bounded loop execution (`MAX_TOOL_STEPS=3`), `/v1/tools/*` + `/api/tools/*`, and `ToolCallsCard` UI.

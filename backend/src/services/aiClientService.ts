@@ -46,6 +46,15 @@ export interface IngestedDocumentResponse {
   }>;
 }
 
+export interface McpCapabilities {
+  transport: string;
+  serverName: string;
+  protocolVersion: string;
+  tools: ToolSpec[];
+  resources: Array<{ uri: string; name: string; description: string }>;
+  promptCatalog: Record<string, unknown> | null;
+}
+
 export interface AiClient {
   streamChat(params: StreamChatParams): Promise<globalThis.Response>;
   generateQuestions(params: {
@@ -81,6 +90,8 @@ export interface AiClient {
     stepsUsed: number;
     meta?: StructuredPromptMeta;
   }>;
+  listMcpTools(): Promise<McpCapabilities>;
+  callMcpTool(params: { name: string; args: Record<string, unknown> }): Promise<ToolCallTrace & { transport: string }>;
 }
 
 async function parseErrorDetail(response: globalThis.Response): Promise<string> {
@@ -236,6 +247,17 @@ export function createAiClient(deps: {
           temperature: params.temperature,
           ...(params.maxSteps ? { max_steps: params.maxSteps } : {}),
         }),
+      });
+    },
+
+    listMcpTools() {
+      return requestJson<McpCapabilities>("/v1/mcp/tools", { method: "GET" });
+    },
+
+    callMcpTool(params) {
+      return requestJson<ToolCallTrace & { transport: string }>("/v1/mcp/call", {
+        method: "POST",
+        body: JSON.stringify(params),
       });
     },
   };

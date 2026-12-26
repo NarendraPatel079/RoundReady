@@ -17,6 +17,7 @@ import { APP_NAME } from "@/config";
 import { ChatSidebar } from "@/features/chat/ChatSidebar";
 import { Composer, type CoachingPanelMode } from "@/features/chat/Composer";
 import { MessageBubble } from "@/features/chat/MessageBubble";
+import { McpPopover } from "@/features/chat/McpPopover";
 import { PromptsPopover } from "@/features/chat/PromptsPopover";
 import type {
   ChatRecord,
@@ -446,6 +447,7 @@ export function ChatWorkspace({
             </h1>
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            <McpPopover token={token} />
             <PromptsPopover token={token} />
             <span className="hidden rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600 sm:inline-block dark:bg-slate-800 dark:text-slate-300">
               Free tier · sample data only

@@ -18,6 +18,7 @@ import {
 import { createAuthRouter } from "#routes/authRoutes";
 import { createChatRouter } from "#routes/chatRoutes";
 import { createFileRouter } from "#routes/fileRoutes";
+import { createMcpRouter } from "#routes/mcpRoutes";
 import { createPromptRouter } from "#routes/promptRoutes";
 import { createToolRouter } from "#routes/toolRoutes";
 import { createAiClient, type AiClient } from "#services/aiClientService";
@@ -201,6 +202,7 @@ export function createApp({
   app.use("/api/files", createFileRouter(fileController, requireAuth, config.maxFileSizeMb));
   app.use("/api/prompts", createPromptRouter(resolvedAiClient, requireAuth));
   app.use("/api/tools", createToolRouter(resolvedAiClient, requireAuth));
+  app.use("/api/mcp", createMcpRouter(resolvedAiClient, requireAuth));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

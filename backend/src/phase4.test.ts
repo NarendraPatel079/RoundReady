@@ -184,6 +184,21 @@ function createToolsHarness() {
         promptSource: "local" as const,
       },
     })),
+    listMcpTools: vi.fn(async () => ({
+      transport: "stdio",
+      serverName: "RoundReady",
+      protocolVersion: "test",
+      tools: [],
+      resources: [],
+      promptCatalog: null,
+    })),
+    callMcpTool: vi.fn(async () => ({
+      ok: true,
+      transport: "stdio",
+      name: "mock",
+      args: {},
+      result: {},
+    })),
   };
 
   return createApp({

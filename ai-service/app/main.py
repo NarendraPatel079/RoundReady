@@ -11,6 +11,7 @@ from app.embeddings.base import EmbeddingProvider, EmbeddingProviderError
 from app.embeddings.factory import get_embedding_provider
 from app.llm.base import LLMProvider, LLMProviderError, LLMQuotaError
 from app.llm.factory import get_llm_provider
+from app.mcp_client import call_mcp_tool, discover_mcp_capabilities
 from app.prompts import (
     PROMPT_COACH,
     PROMPT_GENERATE_QUESTIONS,
@@ -464,6 +465,17 @@ def create_app(
             raise HTTPException(status_code=429, detail=str(exc)) from exc
         except LLMProviderError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    @app.get("/v1/mcp/tools", dependencies=[Depends(require_internal_key)])
+    async def get_mcp_tools() -> dict[str, Any]:
+        return await discover_mcp_capabilities()
+
+    @app.post("/v1/mcp/call", dependencies=[Depends(require_internal_key)])
+    async def invoke_mcp_tool(request: InvokeToolRequest) -> dict[str, Any]:
+        outcome = await call_mcp_tool(request.name, request.args)
+        if not outcome["ok"]:
+            raise HTTPException(status_code=400, detail=outcome["error"])
+        return outcome
 
     @app.post(
         "/v1/tokens/count",

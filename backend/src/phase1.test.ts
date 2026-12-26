@@ -232,6 +232,21 @@ function createTestHarness() {
     listTools: vi.fn(async () => ({ maxToolSteps: 3, tools: [] })),
     invokeTool: vi.fn(async () => ({ ok: true, name: "mock", args: {}, result: {} })),
     runToolChat: vi.fn(async () => ({ reply: "ok", toolCalls: [], stepsUsed: 1 })),
+    listMcpTools: vi.fn(async () => ({
+      transport: "stdio",
+      serverName: "RoundReady",
+      protocolVersion: "test",
+      tools: [],
+      resources: [],
+      promptCatalog: null,
+    })),
+    callMcpTool: vi.fn(async () => ({
+      ok: true,
+      transport: "stdio",
+      name: "mock",
+      args: {},
+      result: {},
+    })),
   };
 
   const fileRepo: FileRepository = {
