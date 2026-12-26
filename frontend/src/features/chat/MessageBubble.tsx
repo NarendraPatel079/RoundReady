@@ -4,8 +4,10 @@ import ReactMarkdown from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
 import { CitationsList } from "@/features/chat/CitationsList";
+import { StudyPlanApprovalCard } from "@/features/chat/StudyPlanApprovalCard";
 import { ToolCallsCard } from "@/features/chat/ToolCallsCard";
 import type {
+  AgentPlanData,
   AnswerEvaluation,
   InterviewQuestionSet,
   MessageRecord,
@@ -18,8 +20,15 @@ interface MessageBubbleProps {
   message: MessageRecord;
   isStreaming?: boolean;
   canRegenerate?: boolean;
+  isAgentBusy?: boolean;
   onRegenerate?: () => void;
   onScoreQuestion?: (question: string, topic: string) => void;
+  onPlanDecision?: (
+    messageId: string,
+    threadId: string,
+    decision: "approve" | "reject",
+    feedback?: string
+  ) => Promise<void>;
 }
 
 function QuestionSetCard({
@@ -132,8 +141,10 @@ export function MessageBubble({
   message,
   isStreaming = false,
   canRegenerate = false,
+  isAgentBusy = false,
   onRegenerate,
   onScoreQuestion,
+  onPlanDecision,
 }: MessageBubbleProps) {
   const [copied, setCopied] = useState(false);
   const isUser = message.role === "user";
@@ -169,6 +180,22 @@ export function MessageBubble({
           <ToolCallsCard
             data={message.structuredData as ToolRunData}
             replyMarkdown={message.content}
+          />
+        ) : message.kind === "plan_proposal" && message.structuredData ? (
+          <StudyPlanApprovalCard
+            data={message.structuredData as AgentPlanData}
+            isSubmitting={isAgentBusy}
+            onDecision={
+              onPlanDecision
+                ? (decision, feedback) =>
+                    onPlanDecision(
+                      message.id,
+                      (message.structuredData as AgentPlanData).threadId,
+                      decision,
+                      feedback
+                    )
+                : undefined
+            }
           />
         ) : (
           <div

@@ -5,7 +5,11 @@ const messageSchema = new Schema(
     chatId: { type: String, required: true, index: true },
     userId: { type: String, required: true, index: true },
     role: { type: String, enum: ["user", "assistant"], required: true },
-    kind: { type: String, enum: ["text", "questions", "evaluation", "tools"], default: "text" },
+    kind: {
+      type: String,
+      enum: ["text", "questions", "evaluation", "tools", "plan_proposal"],
+      default: "text",
+    },
     content: { type: String, required: true },
     structuredData: { type: Schema.Types.Mixed, default: undefined },
     meta: { type: Schema.Types.Mixed, default: undefined },

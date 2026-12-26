@@ -100,6 +100,9 @@ function createRagHarness(queryVector: number[] = [1, 0, 0]) {
       messages.push(m);
       return m;
     },
+    async updateMessageData() {
+      return null;
+    },
     async deleteLastAssistantMessage() {
       return null;
     },
@@ -225,6 +228,8 @@ function createRagHarness(queryVector: number[] = [1, 0, 0]) {
       args: {},
       result: {},
     })),
+    startAgentPlan: vi.fn(),
+    resumeAgentPlan: vi.fn(),
   };
 
   return {
@@ -236,6 +241,26 @@ function createRagHarness(queryVector: number[] = [1, 0, 0]) {
       usageRepo,
       fileRepo,
       chunkRepo,
+      studyPlanRepo: {
+        getByUser: async () => null,
+        upsertForUser: async (i) => ({
+          id: "p1",
+          ...i,
+          approvedAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        }),
+      },
+      weakTopicRepo: {
+        listByUser: async () => [],
+        recordWeakTopic: async (userId, topic, lastScore) => ({
+          id: "w1",
+          userId,
+          topic,
+          lastScore,
+          occurrences: 1,
+          updatedAt: new Date().toISOString(),
+        }),
+      },
       aiClient,
     }),
     chunks,

@@ -52,6 +52,10 @@ services:
         value: "200"
       - key: MAX_TOOL_STEPS
         value: "3"
+      - key: AGENT_MAX_STEPS
+        value: "8"
+      - key: AGENT_MAX_RETRIES
+        value: "2"
       # Set secrets in Render dashboard (never commit real values)
       - key: GEMINI_API_KEY
         sync: false

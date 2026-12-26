@@ -19,8 +19,8 @@
 | 2 | [02-prompts-tracing.md](./02-prompts-tracing.md) — Prompt registry & LangSmith tracing | Complete |
 | 3 | [03-rag.md](./03-rag.md) — File ingestion, chunking, embeddings, vector search, citations | Complete |
 | 4 | [04-langchain-tools.md](./04-langchain-tools.md) — LangChain & custom tools with validation | Complete |
-| 5 | [05-mcp.md](./05-mcp.md) — MCP server & client | Active |
-| 6 | `06-langgraph-agent.md` — Stateful LangGraph agent & human approval | Upcoming |
+| 5 | [05-mcp.md](./05-mcp.md) — MCP server & client | Complete |
+| 6 | [06-langgraph-agent.md](./06-langgraph-agent.md) — Stateful LangGraph agent & human approval | Active |
 | 7 | `07-evaluation.md` — Datasets, evals, CI regression checks | Upcoming |
 | 8 | `08-databricks.md` — Databricks Free Edition comparison | Upcoming |
 | 9 | `09-production-hardening.md` — Security, rate limits, injection defence | Upcoming |
@@ -34,9 +34,10 @@
 
 > **Windows PowerShell tip:** If plain `npm` is blocked by execution policy, use `npm.cmd` instead.
 
-*Last updated: 2026-12-24*
+*Last updated: 2026-12-26*
 
 ## Change history
+- `2026-12-26` (Phase 6): Added [06-langgraph-agent.md](./06-langgraph-agent.md) covering the LangGraph `StateGraph` revision planner, `MemorySaver` checkpointer, `interrupt()` / `Command(resume=...)` approval flow, retries/step limits, weak-topic memory, and `StudyPlanApprovalCard` UI.
 - `2026-12-26` (Phase 5): Added [05-mcp.md](./05-mcp.md) covering the official `mcp` 2.x `MCPServer` stdio server, `ClientSession` client, `roundready://prompts` resource, CLI demo, and `McpPopover` UI.
 - `2026-12-26` (Phase 4): Added [04-langchain-tools.md](./04-langchain-tools.md) covering LangChain custom `@tool` functions, Pydantic input validation, bounded loop execution, and `ToolCallsCard` UI.
 - `2026-12-26` (Phase 3): Added [03-rag.md](./03-rag.md) covering in-memory file attach, extraction, section-aware chunking, Gemini embeddings, MongoDB Atlas M0 Vector Search with cosine fallback, citations, "I don't know" handling, and cascade deletion.

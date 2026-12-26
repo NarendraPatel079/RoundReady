@@ -1,4 +1,5 @@
 import type {
+  AgentPlanData,
   AnswerEvaluation,
   InterviewQuestionSet,
   MessageRole,
@@ -92,6 +93,17 @@ export interface AiClient {
   }>;
   listMcpTools(): Promise<McpCapabilities>;
   callMcpTool(params: { name: string; args: Record<string, unknown> }): Promise<ToolCallTrace & { transport: string }>;
+  startAgentPlan(params: {
+    userId: string;
+    weakTopics: string[];
+    hoursPerWeek: number;
+    weeks: number;
+  }): Promise<AgentPlanData>;
+  resumeAgentPlan(params: {
+    threadId: string;
+    decision: "approve" | "reject";
+    feedback?: string;
+  }): Promise<AgentPlanData>;
 }
 
 async function parseErrorDetail(response: globalThis.Response): Promise<string> {
@@ -134,7 +146,14 @@ export function createAiClient(deps: {
     }
 
     if (!response.ok) {
-      const status = response.status === 429 ? 429 : response.status === 400 ? 400 : 502;
+      const status =
+        response.status === 429
+          ? 429
+          : response.status === 404
+            ? 404
+            : response.status === 400
+              ? 400
+              : 502;
       throw new HttpError(status, await parseErrorDetail(response), "ai_error");
     }
     return (await response.json()) as T;
@@ -258,6 +277,29 @@ export function createAiClient(deps: {
       return requestJson<ToolCallTrace & { transport: string }>("/v1/mcp/call", {
         method: "POST",
         body: JSON.stringify(params),
+      });
+    },
+
+    startAgentPlan(params) {
+      return requestJson<AgentPlanData>("/v1/agent/plan/start", {
+        method: "POST",
+        body: JSON.stringify({
+          user_id: params.userId,
+          weak_topics: params.weakTopics,
+          hours_per_week: params.hoursPerWeek,
+          weeks: params.weeks,
+        }),
+      });
+    },
+
+    resumeAgentPlan(params) {
+      return requestJson<AgentPlanData>("/v1/agent/plan/resume", {
+        method: "POST",
+        body: JSON.stringify({
+          thread_id: params.threadId,
+          decision: params.decision,
+          ...(params.feedback ? { feedback: params.feedback } : {}),
+        }),
       });
     },
   };

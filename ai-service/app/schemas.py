@@ -95,3 +95,16 @@ class ToolChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=8000)
     temperature: float = Field(default=0.2, ge=0.0, le=1.5)
     max_steps: int | None = Field(default=None, ge=1, le=5)
+
+
+class StartAgentPlanRequest(BaseModel):
+    user_id: str = Field(min_length=1, max_length=120)
+    weak_topics: list[str] = Field(min_length=1, max_length=10)
+    hours_per_week: float = Field(ge=0.5, le=40.0)
+    weeks: int = Field(default=2, ge=1, le=12)
+
+
+class ResumeAgentPlanRequest(BaseModel):
+    thread_id: str = Field(min_length=1, max_length=120)
+    decision: Literal["approve", "reject"]
+    feedback: str | None = Field(default=None, max_length=500)

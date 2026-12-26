@@ -53,3 +53,16 @@ export const invokeToolSchema = z.object({
   name: z.string().trim().min(1, "Tool name is required").max(100),
   args: z.record(z.string(), z.unknown()).default({}),
 });
+
+export const startAgentPlanSchema = z.object({
+  weakTopics: z.array(z.string().trim().min(1).max(120)).min(1, "Add at least one topic").max(10),
+  hoursPerWeek: z.number().min(0.5).max(40).default(6),
+  weeks: z.number().int().min(1).max(12).default(2),
+});
+
+export const resumeAgentPlanSchema = z.object({
+  threadId: z.string().trim().min(1, "threadId is required").max(120),
+  messageId: z.string().trim().min(1).max(120).optional(),
+  decision: z.enum(["approve", "reject"]),
+  feedback: z.string().trim().max(500).optional(),
+});

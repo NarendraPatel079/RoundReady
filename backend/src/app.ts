@@ -12,9 +12,12 @@ import {
   type ChunkRepository,
   type FileRepository,
   type MessageRepository,
+  type StudyPlanRepository,
   type UsageRepository,
   type UserRepository,
+  type WeakTopicRepository,
 } from "#repositories/mongoRepositories";
+import { createAgentRouter } from "#routes/agentRoutes";
 import { createAuthRouter } from "#routes/authRoutes";
 import { createChatRouter } from "#routes/chatRoutes";
 import { createFileRouter } from "#routes/fileRoutes";
@@ -33,6 +36,8 @@ export interface AppDependencies {
   usageRepo?: UsageRepository;
   fileRepo?: FileRepository;
   chunkRepo?: ChunkRepository;
+  studyPlanRepo?: StudyPlanRepository;
+  weakTopicRepo?: WeakTopicRepository;
   aiClient?: AiClient;
 }
 
@@ -102,6 +107,8 @@ export function createApp({
   usageRepo,
   fileRepo,
   chunkRepo,
+  studyPlanRepo,
+  weakTopicRepo,
   aiClient,
 }: AppDependencies): Express {
   const app = express();
@@ -144,7 +151,16 @@ export function createApp({
     });
   });
 
-  const needsMongo = !(userRepo && chatRepo && messageRepo && usageRepo && fileRepo && chunkRepo);
+  const needsMongo = !(
+    userRepo &&
+    chatRepo &&
+    messageRepo &&
+    usageRepo &&
+    fileRepo &&
+    chunkRepo &&
+    studyPlanRepo &&
+    weakTopicRepo
+  );
   const defaultRepos = needsMongo ? createMongoRepositories() : null;
   const resolvedUserRepo = userRepo ?? defaultRepos!.userRepo;
   const resolvedChatRepo = chatRepo ?? defaultRepos!.chatRepo;
@@ -152,6 +168,8 @@ export function createApp({
   const resolvedUsageRepo = usageRepo ?? defaultRepos!.usageRepo;
   const resolvedFileRepo = fileRepo ?? defaultRepos!.fileRepo;
   const resolvedChunkRepo = chunkRepo ?? defaultRepos!.chunkRepo;
+  const resolvedStudyPlanRepo = studyPlanRepo ?? defaultRepos!.studyPlanRepo;
+  const resolvedWeakTopicRepo = weakTopicRepo ?? defaultRepos!.weakTopicRepo;
 
   const resolvedAiClient =
     aiClient ??
@@ -179,6 +197,8 @@ export function createApp({
     usageRepo: resolvedUsageRepo,
     fileRepo: resolvedFileRepo,
     chunkRepo: resolvedChunkRepo,
+    studyPlanRepo: resolvedStudyPlanRepo,
+    weakTopicRepo: resolvedWeakTopicRepo,
     aiClient: resolvedAiClient,
     maxMessagesPerDay: config.maxMessagesPerDay,
     maxContextMessages: config.maxContextMessages,
@@ -203,6 +223,13 @@ export function createApp({
   app.use("/api/prompts", createPromptRouter(resolvedAiClient, requireAuth));
   app.use("/api/tools", createToolRouter(resolvedAiClient, requireAuth));
   app.use("/api/mcp", createMcpRouter(resolvedAiClient, requireAuth));
+  app.use(
+    "/api/agent",
+    createAgentRouter(
+      { studyPlanRepo: resolvedStudyPlanRepo, weakTopicRepo: resolvedWeakTopicRepo },
+      requireAuth
+    )
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler);

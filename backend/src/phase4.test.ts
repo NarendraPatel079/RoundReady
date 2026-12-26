@@ -92,6 +92,9 @@ function createToolsHarness() {
       messages.push(m);
       return m;
     },
+    async updateMessageData() {
+      return null;
+    },
     async deleteLastAssistantMessage() {
       return null;
     },
@@ -199,6 +202,8 @@ function createToolsHarness() {
       args: {},
       result: {},
     })),
+    startAgentPlan: vi.fn(),
+    resumeAgentPlan: vi.fn(),
   };
 
   return createApp({
@@ -209,6 +214,26 @@ function createToolsHarness() {
     usageRepo,
     fileRepo,
     chunkRepo,
+    studyPlanRepo: {
+      getByUser: async () => null,
+      upsertForUser: async (i) => ({
+        id: "p1",
+        ...i,
+        approvedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }),
+    },
+    weakTopicRepo: {
+      listByUser: async () => [],
+      recordWeakTopic: async (userId, topic, lastScore) => ({
+        id: "w1",
+        userId,
+        topic,
+        lastScore,
+        occurrences: 1,
+        updatedAt: new Date().toISOString(),
+      }),
+    },
     aiClient,
   });
 }

@@ -7,8 +7,10 @@ import type {
   ChunkRepository,
   FileRepository,
   MessageRepository,
+  StudyPlanRepository,
   UsageRepository,
   UserRepository,
+  WeakTopicRepository,
 } from "#repositories/mongoRepositories";
 import type { AiClient } from "#services/aiClientService";
 import type { StoredUser } from "#types/domain";
@@ -69,8 +71,29 @@ function createMcpHarness() {
     listByChatForUser: async () => [],
     listRecentForContext: async () => [],
     create: async (i) => ({ id: "m1", ...i, createdAt: new Date().toISOString() }),
+    updateMessageData: async () => null,
     deleteLastAssistantMessage: async () => null,
     deleteAllByChatForUser: async () => {},
+  };
+  const studyPlanRepo: StudyPlanRepository = {
+    getByUser: async () => null,
+    upsertForUser: async (i) => ({
+      id: "p1",
+      ...i,
+      approvedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }),
+  };
+  const weakTopicRepo: WeakTopicRepository = {
+    listByUser: async () => [],
+    recordWeakTopic: async (userId, topic, lastScore) => ({
+      id: "w1",
+      userId,
+      topic,
+      lastScore,
+      occurrences: 1,
+      updatedAt: new Date().toISOString(),
+    }),
   };
   const usageRepo: UsageRepository = {
     getCount: async () => 0,
@@ -122,6 +145,8 @@ function createMcpHarness() {
       args,
       result: { average_score: 7.5 },
     })),
+    startAgentPlan: vi.fn(),
+    resumeAgentPlan: vi.fn(),
   };
 
   return createApp({
@@ -132,6 +157,8 @@ function createMcpHarness() {
     usageRepo,
     fileRepo,
     chunkRepo,
+    studyPlanRepo,
+    weakTopicRepo,
     aiClient,
   });
 }

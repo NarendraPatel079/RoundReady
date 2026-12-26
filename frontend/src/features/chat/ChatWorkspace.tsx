@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import { Menu, Sparkles, Upload } from "lucide-react";
+import { fetchAgentMemory, resumeAgentPlan, startAgentPlan } from "@/api/agentApi";
 import {
   createChat,
   deleteChat,
@@ -26,7 +27,9 @@ import type {
   FileRecord,
   MessageRecord,
   PublicUser,
+  StudyPlanRecord,
   UsageSummary,
+  WeakTopicRecord,
 } from "@/types/chat";
 import { getErrorMessage } from "@/utils/getErrorMessage";
 
@@ -66,15 +69,33 @@ export function ChatWorkspace({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [panelMode, setPanelMode] = useState<CoachingPanelMode>(null);
   const [scorePrefill, setScorePrefill] = useState({ question: "", topic: "" });
+  const [studyPlan, setStudyPlan] = useState<StudyPlanRecord | null>(null);
+  const [weakTopics, setWeakTopics] = useState<WeakTopicRecord[]>([]);
 
   const streamAbortRef = useRef<AbortController | null>(null);
   const endOfMessagesRef = useRef<HTMLDivElement | null>(null);
+
+  const refreshAgentMemory = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const mem = await fetchAgentMemory(token, signal);
+        setStudyPlan(mem.studyPlan);
+        setWeakTopics(mem.weakTopics);
+      } catch {
+        // Memory summary is supplementary; avoid blocking core chat UI.
+      }
+    },
+    [token]
+  );
 
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
       try {
-        const res = await listChats(token, controller.signal);
+        const [res] = await Promise.all([
+          listChats(token, controller.signal),
+          refreshAgentMemory(controller.signal),
+        ]);
         setChats(res.chats);
         setUsage(res.usage);
         if (res.chats.length > 0) {
@@ -87,7 +108,7 @@ export function ChatWorkspace({
       }
     })();
     return () => controller.abort();
-  }, [token]);
+  }, [token, refreshAgentMemory]);
 
   useEffect(() => {
     if (!activeChatId) {
@@ -364,8 +385,64 @@ export function ChatWorkspace({
       const res = await scoreAnswer(token, chatId, input);
       setMessages((prev) => [...prev, res.userMessage, res.assistantMessage]);
       setUsage(res.usage);
+      void refreshAgentMemory();
     } catch (err) {
       setError(getErrorMessage(err, "Could not score answer"));
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleStartAgentPlan = async (input: {
+    weakTopics: string[];
+    hoursPerWeek: number;
+    weeks: number;
+  }) => {
+    setIsBusy(true);
+    setError(null);
+    try {
+      const chatId = await ensureActiveChat();
+      const res = await startAgentPlan(token, chatId, input);
+      setMessages((prev) => [...prev, res.userMessage, res.assistantMessage]);
+      if (res.updatedTitle) {
+        setChats((prev) =>
+          prev.map((c) => (c.id === chatId ? { ...c, title: res.updatedTitle! } : c))
+        );
+      }
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not draft revision plan"));
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handlePlanDecision = async (
+    messageId: string,
+    threadId: string,
+    decision: "approve" | "reject",
+    feedback?: string
+  ) => {
+    if (!activeChatId) return;
+    setIsBusy(true);
+    setError(null);
+    try {
+      const res = await resumeAgentPlan(token, activeChatId, {
+        threadId,
+        messageId,
+        decision,
+        feedback,
+      });
+      if (res.assistantMessage) {
+        setMessages((prev) =>
+          prev.map((m) => (m.id === messageId ? res.assistantMessage! : m))
+        );
+      }
+      if (res.savedPlan) {
+        setStudyPlan(res.savedPlan);
+      }
+      void refreshAgentMemory();
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not resume revision plan"));
     } finally {
       setIsBusy(false);
     }
@@ -422,6 +499,8 @@ export function ChatWorkspace({
         usage={usage}
         chats={chats}
         activeChatId={activeChatId}
+        studyPlan={studyPlan}
+        weakTopics={weakTopics}
         isOpenMobile={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
         onNewChat={() => void handleNewChat()}
@@ -479,11 +558,13 @@ export function ChatWorkspace({
                   canRegenerate={
                     msg.role === "assistant" && msg.kind === "text" && msg.id === lastMessageId
                   }
+                  isAgentBusy={isBusy}
                   onRegenerate={() => void handleRegenerate()}
                   onScoreQuestion={(question, topic) => {
                     setScorePrefill({ question, topic });
                     setPanelMode("score");
                   }}
+                  onPlanDecision={handlePlanDecision}
                 />
               ))
             )}
@@ -511,6 +592,8 @@ export function ChatWorkspace({
           onGenerateQuestions={handleGenerateQuestions}
           onScoreAnswer={handleScoreAnswer}
           onRunTools={handleRunTools}
+          onStartAgentPlan={handleStartAgentPlan}
+          rememberedWeakTopics={weakTopics}
           panelMode={panelMode}
           onPanelModeChange={setPanelMode}
           scorePrefill={scorePrefill}

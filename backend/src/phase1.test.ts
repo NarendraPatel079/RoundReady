@@ -112,6 +112,9 @@ function createTestHarness() {
       messages.push(msg);
       return msg;
     },
+    async updateMessageData() {
+      return null;
+    },
     async deleteLastAssistantMessage(chatId, userId) {
       for (let i = messages.length - 1; i >= 0; i -= 1) {
         if (messages[i].chatId === chatId && messages[i].userId === userId && messages[i].role === "assistant") {
@@ -247,6 +250,8 @@ function createTestHarness() {
       args: {},
       result: {},
     })),
+    startAgentPlan: vi.fn(),
+    resumeAgentPlan: vi.fn(),
   };
 
   const fileRepo: FileRepository = {
@@ -315,6 +320,26 @@ function createTestHarness() {
       usageRepo,
       fileRepo,
       chunkRepo,
+      studyPlanRepo: {
+        getByUser: async () => null,
+        upsertForUser: async (i) => ({
+          id: "p1",
+          ...i,
+          approvedAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        }),
+      },
+      weakTopicRepo: {
+        listByUser: async () => [],
+        recordWeakTopic: async (userId, topic, lastScore) => ({
+          id: "w1",
+          userId,
+          topic,
+          lastScore,
+          occurrences: 1,
+          updatedAt: new Date().toISOString(),
+        }),
+      },
       aiClient,
     }),
     aiClient,

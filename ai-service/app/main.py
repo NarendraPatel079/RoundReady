@@ -6,6 +6,7 @@ from typing import Any
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 
+from app.agent import resume_revision_agent, start_revision_agent
 from app.config import settings
 from app.embeddings.base import EmbeddingProvider, EmbeddingProviderError
 from app.embeddings.factory import get_embedding_provider
@@ -31,8 +32,10 @@ from app.schemas import (
     GenerateQuestionsRequest,
     InterviewQuestionSet,
     InvokeToolRequest,
+    ResumeAgentPlanRequest,
     RetrievedChunk,
     ScoreAnswerRequest,
+    StartAgentPlanRequest,
     TokenCountRequest,
     TokenCountResponse,
     ToolChatRequest,
@@ -476,6 +479,28 @@ def create_app(
         if not outcome["ok"]:
             raise HTTPException(status_code=400, detail=outcome["error"])
         return outcome
+
+    @app.post("/v1/agent/plan/start", dependencies=[Depends(require_internal_key)])
+    async def agent_plan_start(request: StartAgentPlanRequest) -> dict[str, Any]:
+        return start_revision_agent(
+            user_id=request.user_id,
+            weak_topics=request.weak_topics,
+            hours_per_week=request.hours_per_week,
+            weeks=request.weeks,
+            max_retries=settings.agent_max_retries,
+            max_steps=settings.agent_max_steps,
+        )
+
+    @app.post("/v1/agent/plan/resume", dependencies=[Depends(require_internal_key)])
+    async def agent_plan_resume(request: ResumeAgentPlanRequest) -> dict[str, Any]:
+        try:
+            return resume_revision_agent(
+                thread_id=request.thread_id,
+                decision=request.decision,
+                feedback=request.feedback,
+            )
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     @app.post(
         "/v1/tokens/count",

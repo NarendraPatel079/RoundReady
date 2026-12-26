@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     # Phase 4: LangChain tool-calling loop safety cap
     max_tool_steps: int = 3
 
+    # Phase 6: LangGraph agent guardrails
+    agent_max_steps: int = 8
+    agent_max_retries: int = 2
+
     def model_post_init(self, __context: object) -> None:
         default_name, default_version = _load_app_metadata()
         if not self.app_name:

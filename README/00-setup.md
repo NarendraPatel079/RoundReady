@@ -172,9 +172,10 @@ Open `http://localhost:8100`.
 - [Node.js Subpath Imports](https://nodejs.org/api/packages.html#subpath-imports)
 - [React Documentation](https://react.dev/)
 
-*Last updated: 2026-12-24*
+*Last updated: 2026-12-26*
 
 ## Change history
+- `2026-12-26` (Phase 6): Added `AGENT_MAX_STEPS=8` and `AGENT_MAX_RETRIES=2` placeholders to `.env.example` and `render.yaml` for LangGraph agent guardrails (see [06-langgraph-agent.md](./06-langgraph-agent.md)).
 - `2026-12-26` (Phase 4): Added `MAX_TOOL_STEPS=3` placeholder to `.env.example` and `render.yaml` for LangChain tool-calling loop protection (see [04-langchain-tools.md](./04-langchain-tools.md)).
 - `2026-12-26` (Phase 3): Added RAG/embedding env var placeholders (`EMBEDDING_*`, `RAG_*`, `MAX_FILE_*`, `VECTOR_INDEX_NAME`) to `.env.example` and `render.yaml` (see [03-rag.md](./03-rag.md)).
 - `2026-12-25` (Phase 2): Added `PROMPT_REGISTRY_SOURCE` (`local` | `remote`), `PROMPT_VERSION_REF`, `PROMPT_CACHE_TTL_SECONDS`, and LangSmith tracing placeholders to `.env.example` and `render.yaml` (see [02-prompts-tracing.md](./02-prompts-tracing.md)).

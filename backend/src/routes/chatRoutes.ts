@@ -6,8 +6,10 @@ import {
   generateQuestionsSchema,
   regenerateSchema,
   renameChatSchema,
+  resumeAgentPlanSchema,
   scoreAnswerSchema,
   sendMessageSchema,
+  startAgentPlanSchema,
   toolChatSchema,
 } from "#schemas/apiSchemas";
 
@@ -28,6 +30,8 @@ export function createChatRouter(
   router.post("/:chatId/questions", validateBody(generateQuestionsSchema), controller.generateQuestions);
   router.post("/:chatId/score", validateBody(scoreAnswerSchema), controller.scoreAnswer);
   router.post("/:chatId/tools", validateBody(toolChatSchema), controller.runToolChat);
+  router.post("/:chatId/agent/plan", validateBody(startAgentPlanSchema), controller.startAgentPlan);
+  router.post("/:chatId/agent/resume", validateBody(resumeAgentPlanSchema), controller.resumeAgentPlan);
 
   return router;
 }

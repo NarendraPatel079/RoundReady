@@ -20,7 +20,42 @@ export interface ChatRecord {
 }
 
 export type MessageRole = "user" | "assistant";
-export type MessageKind = "text" | "questions" | "evaluation" | "tools";
+export type MessageKind = "text" | "questions" | "evaluation" | "tools" | "plan_proposal";
+
+export interface StudyPlanRecord {
+  id: string;
+  userId: string;
+  weakTopics: string[];
+  hoursPerWeek: number;
+  weeks: number;
+  planData: Record<string, unknown>;
+  approvedAt: string;
+  updatedAt: string;
+}
+
+export interface WeakTopicRecord {
+  id: string;
+  userId: string;
+  topic: string;
+  lastScore: number;
+  occurrences: number;
+  updatedAt: string;
+}
+
+export interface AgentPlanData {
+  status: "awaiting_approval" | "approved" | "rejected" | "failed";
+  threadId: string;
+  weakTopics: string[];
+  hoursPerWeek: number;
+  weeks: number;
+  draftPlan: Record<string, unknown> | null;
+  attempts: number;
+  stepsUsed: number;
+  nodeTrace: string[];
+  summary: string;
+  feedback?: string | null;
+  error?: string | null;
+}
 
 export interface ToolCallTrace {
   ok: boolean;
@@ -123,7 +158,7 @@ export interface MessageRecord {
   role: MessageRole;
   kind: MessageKind;
   content: string;
-  structuredData?: InterviewQuestionSet | AnswerEvaluation | ToolRunData;
+  structuredData?: InterviewQuestionSet | AnswerEvaluation | ToolRunData | AgentPlanData;
   meta?: MessageMeta;
   citations?: Citation[];
   grounded?: boolean;

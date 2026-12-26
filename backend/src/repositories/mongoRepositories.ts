@@ -3,8 +3,11 @@ import { ChunkModel } from "#models/chunkModel";
 import { DailyUsageModel } from "#models/dailyUsageModel";
 import { FileModel } from "#models/fileModel";
 import { MessageModel } from "#models/messageModel";
+import { StudyPlanModel } from "#models/studyPlanModel";
 import { UserModel } from "#models/userModel";
+import { WeakTopicModel } from "#models/weakTopicModel";
 import type {
+  AgentPlanData,
   AnswerEvaluation,
   ChatRecord,
   ChunkRecord,
@@ -17,7 +20,9 @@ import type {
   MessageRole,
   RetrievedChunkMatch,
   StoredUser,
+  StudyPlanRecord,
   ToolRunData,
+  WeakTopicRecord,
 } from "#types/domain";
 import { cosineSimilarity } from "#utils/cosineSimilarity";
 import { HttpError } from "#utils/httpError";
@@ -43,7 +48,7 @@ export interface CreateMessageInput {
   role: MessageRole;
   kind: MessageKind;
   content: string;
-  structuredData?: InterviewQuestionSet | AnswerEvaluation | ToolRunData;
+  structuredData?: InterviewQuestionSet | AnswerEvaluation | ToolRunData | AgentPlanData;
   meta?: MessageMeta;
   citations?: Citation[];
   grounded?: boolean;
@@ -53,8 +58,30 @@ export interface MessageRepository {
   listByChatForUser(chatId: string, userId: string): Promise<MessageRecord[]>;
   listRecentForContext(chatId: string, userId: string, limit: number): Promise<MessageRecord[]>;
   create(input: CreateMessageInput): Promise<MessageRecord>;
+  updateMessageData(
+    messageId: string,
+    userId: string,
+    content: string,
+    structuredData: AgentPlanData
+  ): Promise<MessageRecord | null>;
   deleteLastAssistantMessage(chatId: string, userId: string): Promise<MessageRecord | null>;
   deleteAllByChatForUser(chatId: string, userId: string): Promise<void>;
+}
+
+export interface StudyPlanRepository {
+  getByUser(userId: string): Promise<StudyPlanRecord | null>;
+  upsertForUser(input: {
+    userId: string;
+    weakTopics: string[];
+    hoursPerWeek: number;
+    weeks: number;
+    planData: Record<string, unknown>;
+  }): Promise<StudyPlanRecord>;
+}
+
+export interface WeakTopicRepository {
+  listByUser(userId: string): Promise<WeakTopicRecord[]>;
+  recordWeakTopic(userId: string, topic: string, score: number): Promise<WeakTopicRecord>;
 }
 
 export interface UsageRepository {
@@ -128,7 +155,7 @@ function mapMessage(doc: {
   role: MessageRole;
   kind?: MessageKind;
   content: string;
-  structuredData?: InterviewQuestionSet | AnswerEvaluation | ToolRunData;
+  structuredData?: InterviewQuestionSet | AnswerEvaluation | ToolRunData | AgentPlanData;
   meta?: MessageMeta;
   citations?: Citation[];
   grounded?: boolean;
@@ -173,6 +200,46 @@ function mapFile(doc: {
   };
 }
 
+function mapStudyPlan(doc: {
+  _id: unknown;
+  userId: string;
+  weakTopics: string[];
+  hoursPerWeek: number;
+  weeks: number;
+  planData: Record<string, unknown>;
+  approvedAt?: Date;
+  updatedAt?: Date;
+}): StudyPlanRecord {
+  return {
+    id: String(doc._id),
+    userId: doc.userId,
+    weakTopics: doc.weakTopics ?? [],
+    hoursPerWeek: doc.hoursPerWeek,
+    weeks: doc.weeks,
+    planData: doc.planData ?? {},
+    approvedAt: toIso(doc.approvedAt),
+    updatedAt: toIso(doc.updatedAt),
+  };
+}
+
+function mapWeakTopic(doc: {
+  _id: unknown;
+  userId: string;
+  topic: string;
+  lastScore: number;
+  occurrences: number;
+  updatedAt?: Date;
+}): WeakTopicRecord {
+  return {
+    id: String(doc._id),
+    userId: doc.userId,
+    topic: doc.topic,
+    lastScore: doc.lastScore,
+    occurrences: doc.occurrences,
+    updatedAt: toIso(doc.updatedAt),
+  };
+}
+
 export function createMongoRepositories(): {
   userRepo: UserRepository;
   chatRepo: ChatRepository;
@@ -180,6 +247,8 @@ export function createMongoRepositories(): {
   usageRepo: UsageRepository;
   fileRepo: FileRepository;
   chunkRepo: ChunkRepository;
+  studyPlanRepo: StudyPlanRepository;
+  weakTopicRepo: WeakTopicRepository;
 } {
   const userRepo: UserRepository = {
     async findByEmail(email) {
@@ -264,6 +333,18 @@ export function createMongoRepositories(): {
     async create(input) {
       const doc = await MessageModel.create(input);
       return mapMessage(doc.toObject() as never);
+    },
+    async updateMessageData(messageId, userId, content, structuredData) {
+      try {
+        const doc = await MessageModel.findOneAndUpdate(
+          { _id: messageId, userId },
+          { $set: { content, structuredData } },
+          { returnDocument: "after" }
+        ).lean();
+        return doc ? mapMessage(doc as never) : null;
+      } catch {
+        return null;
+      }
     },
     async deleteLastAssistantMessage(chatId, userId) {
       const last = await MessageModel.findOne({ chatId, userId, role: "assistant" })
@@ -435,5 +516,56 @@ export function createMongoRepositories(): {
     },
   };
 
-  return { userRepo, chatRepo, messageRepo, usageRepo, fileRepo, chunkRepo };
+  const studyPlanRepo: StudyPlanRepository = {
+    async getByUser(userId) {
+      const doc = await StudyPlanModel.findOne({ userId }).lean();
+      return doc ? mapStudyPlan(doc as never) : null;
+    },
+    async upsertForUser({ userId, weakTopics, hoursPerWeek, weeks, planData }) {
+      const doc = await StudyPlanModel.findOneAndUpdate(
+        { userId },
+        {
+          $set: {
+            weakTopics,
+            hoursPerWeek,
+            weeks,
+            planData,
+            approvedAt: new Date(),
+          },
+        },
+        { upsert: true, returnDocument: "after" }
+      ).lean();
+      return mapStudyPlan(doc as never);
+    },
+  };
+
+  const weakTopicRepo: WeakTopicRepository = {
+    async listByUser(userId) {
+      const docs = await WeakTopicModel.find({ userId }).sort({ updatedAt: -1 }).limit(20).lean();
+      return docs.map((d) => mapWeakTopic(d as never));
+    },
+    async recordWeakTopic(userId, topic, score) {
+      const normalized = topic.trim();
+      const doc = await WeakTopicModel.findOneAndUpdate(
+        { userId, topic: normalized },
+        {
+          $set: { lastScore: score },
+          $inc: { occurrences: 1 },
+        },
+        { upsert: true, returnDocument: "after" }
+      ).lean();
+      return mapWeakTopic(doc as never);
+    },
+  };
+
+  return {
+    userRepo,
+    chatRepo,
+    messageRepo,
+    usageRepo,
+    fileRepo,
+    chunkRepo,
+    studyPlanRepo,
+    weakTopicRepo,
+  };
 }

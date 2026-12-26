@@ -4,7 +4,9 @@ import type {
   ChunkRepository,
   FileRepository,
   MessageRepository,
+  StudyPlanRepository,
   UsageRepository,
+  WeakTopicRepository,
 } from "#repositories/mongoRepositories";
 import type { AiClient, StreamContextChunk } from "#services/aiClientService";
 import type {
@@ -24,6 +26,8 @@ interface ChatControllerDeps {
   usageRepo: UsageRepository;
   fileRepo: FileRepository;
   chunkRepo: ChunkRepository;
+  studyPlanRepo: StudyPlanRepository;
+  weakTopicRepo: WeakTopicRepository;
   aiClient: AiClient;
   maxMessagesPerDay: number;
   maxContextMessages: number;
@@ -532,10 +536,118 @@ export function createChatController(deps: ChatControllerDeps) {
       });
       await deps.chatRepo.touch(chat.id, userId);
 
+      // Remember weak topics (<= 6/10) so the LangGraph revision agent can pre-fill them later.
+      let recordedWeakTopic: string | null = null;
+      if (cleanEvaluation.score <= 6) {
+        await deps.weakTopicRepo.recordWeakTopic(userId, input.topic, cleanEvaluation.score);
+        recordedWeakTopic = input.topic;
+      }
+
       res.json({
         userMessage,
         assistantMessage,
+        recordedWeakTopic,
         usage: { usedToday, limitPerDay: deps.maxMessagesPerDay, dateKey },
+      });
+    },
+
+    async startAgentPlan(req: Request, res: Response): Promise<void> {
+      const { userId, chat } = await requireOwnedChat(req);
+      const input = req.body as {
+        weakTopics: string[];
+        hoursPerWeek: number;
+        weeks: number;
+      };
+      const remembered = await deps.weakTopicRepo.listByUser(userId);
+      const mergedMap = new Map<string, string>();
+      for (const topic of [...input.weakTopics, ...remembered.map((r) => r.topic)]) {
+        const clean = topic.trim();
+        if (clean && !mergedMap.has(clean.toLowerCase())) {
+          mergedMap.set(clean.toLowerCase(), clean);
+        }
+      }
+      const mergedTopics = [...mergedMap.values()].slice(0, 10);
+
+      const planResult = await deps.aiClient.startAgentPlan({
+        userId,
+        weakTopics: mergedTopics,
+        hoursPerWeek: input.hoursPerWeek,
+        weeks: input.weeks,
+      });
+
+      const userPrompt = `Draft a revision plan for **${mergedTopics.join(", ")}** (${input.hoursPerWeek} hrs/week for ${input.weeks} week(s)).`;
+      let updatedTitle: string | undefined;
+      if (chat.title === "New chat") {
+        updatedTitle = deriveChatTitle(`Revision plan: ${mergedTopics[0] ?? "Interview"}`);
+        await deps.chatRepo.renameForUser(chat.id, userId, updatedTitle);
+      }
+
+      const userMessage = await deps.messageRepo.create({
+        chatId: chat.id,
+        userId,
+        role: "user",
+        kind: "text",
+        content: userPrompt,
+      });
+      // Do NOT save StudyPlan yet — saving is strictly gated on explicit user approval.
+      const assistantMessage = await deps.messageRepo.create({
+        chatId: chat.id,
+        userId,
+        role: "assistant",
+        kind: "plan_proposal",
+        content: planResult.summary,
+        structuredData: planResult,
+      });
+      await deps.chatRepo.touch(chat.id, userId);
+
+      res.json({
+        userMessage,
+        assistantMessage,
+        updatedTitle: updatedTitle ?? null,
+      });
+    },
+
+    async resumeAgentPlan(req: Request, res: Response): Promise<void> {
+      const { userId, chat } = await requireOwnedChat(req);
+      const input = req.body as {
+        threadId: string;
+        messageId?: string;
+        decision: "approve" | "reject";
+        feedback?: string;
+      };
+
+      const resumed = await deps.aiClient.resumeAgentPlan({
+        threadId: input.threadId,
+        decision: input.decision,
+        feedback: input.feedback,
+      });
+
+      let savedPlan = null;
+      if (resumed.status === "approved" && resumed.draftPlan) {
+        savedPlan = await deps.studyPlanRepo.upsertForUser({
+          userId,
+          weakTopics: resumed.weakTopics,
+          hoursPerWeek: resumed.hoursPerWeek,
+          weeks: resumed.weeks,
+          planData: resumed.draftPlan,
+        });
+      }
+
+      let updatedMessage = null;
+      if (input.messageId) {
+        updatedMessage = await deps.messageRepo.updateMessageData(
+          input.messageId,
+          userId,
+          resumed.summary,
+          resumed
+        );
+      }
+      await deps.chatRepo.touch(chat.id, userId);
+
+      res.json({
+        result: resumed,
+        savedPlan,
+        assistantMessage: updatedMessage,
       });
     },
 

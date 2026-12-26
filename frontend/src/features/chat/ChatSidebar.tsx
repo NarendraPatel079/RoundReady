@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  CalendarClock,
   Check,
   LogOut,
   MessageSquare,
@@ -10,13 +11,21 @@ import {
   X,
 } from "lucide-react";
 import { APP_NAME } from "@/config";
-import type { ChatRecord, PublicUser, UsageSummary } from "@/types/chat";
+import type {
+  ChatRecord,
+  PublicUser,
+  StudyPlanRecord,
+  UsageSummary,
+  WeakTopicRecord,
+} from "@/types/chat";
 
 interface ChatSidebarProps {
   user: PublicUser;
   usage: UsageSummary;
   chats: ChatRecord[];
   activeChatId: string | null;
+  studyPlan: StudyPlanRecord | null;
+  weakTopics: WeakTopicRecord[];
   isOpenMobile: boolean;
   onCloseMobile: () => void;
   onNewChat: () => void;
@@ -31,6 +40,8 @@ export function ChatSidebar({
   usage,
   chats,
   activeChatId,
+  studyPlan,
+  weakTopics,
   isOpenMobile,
   onCloseMobile,
   onNewChat,
@@ -175,6 +186,36 @@ export function ChatSidebar({
       </nav>
 
       <div className="space-y-3 border-t border-slate-200 p-3 dark:border-slate-800">
+        <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-[11px] dark:border-slate-800 dark:bg-slate-950">
+          <div className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300">
+            <CalendarClock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+            <span>Study Plan &amp; Memory</span>
+          </div>
+          {studyPlan ? (
+            <p className="text-slate-600 dark:text-slate-400">
+              Saved:{" "}
+              <strong className="text-slate-900 dark:text-slate-100">
+                {studyPlan.hoursPerWeek}h/wk × {studyPlan.weeks}w
+              </strong>{" "}
+              ({studyPlan.weakTopics.join(", ")})
+            </p>
+          ) : (
+            <p className="text-slate-500 dark:text-slate-400">No saved study plan yet.</p>
+          )}
+          {weakTopics.length > 0 && (
+            <div className="flex flex-wrap gap-1 pt-0.5">
+              {weakTopics.slice(0, 4).map((w) => (
+                <span
+                  key={w.id}
+                  className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                >
+                  {w.topic} ({w.lastScore}/10)
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
         <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-950">
           <div className="mb-1 flex items-center justify-between text-xs">
             <span className="font-medium text-slate-600 dark:text-slate-400">Daily quota</span>
