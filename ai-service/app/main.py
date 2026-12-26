@@ -16,6 +16,7 @@ from app.prompts import (
     PROMPT_GENERATE_QUESTIONS,
     PROMPT_RAG_COACH,
     PROMPT_SCORE_ANSWER,
+    PROMPT_TOOLS_COACH,
     PromptRegistry,
     get_prompt_registry,
 )
@@ -28,10 +29,18 @@ from app.schemas import (
     EmbedQueryResponse,
     GenerateQuestionsRequest,
     InterviewQuestionSet,
+    InvokeToolRequest,
     RetrievedChunk,
     ScoreAnswerRequest,
     TokenCountRequest,
     TokenCountResponse,
+    ToolChatRequest,
+)
+from app.tools import (
+    ToolCallingRunner,
+    execute_tool_safely,
+    get_tool_runner,
+    list_tool_specs,
 )
 from app.tracing import (
     attach_trace_metadata,
@@ -90,6 +99,7 @@ def create_app(
     llm_provider: LLMProvider | None = None,
     prompt_registry: PromptRegistry | None = None,
     embedding_provider: EmbeddingProvider | None = None,
+    tool_runner: ToolCallingRunner | None = None,
 ) -> FastAPI:
     configure_tracing()
     app = FastAPI(title=f"{settings.app_name} AI Service", version=settings.app_version)
@@ -102,6 +112,9 @@ def create_app(
 
     def _embedder() -> EmbeddingProvider:
         return embedding_provider if embedding_provider is not None else get_embedding_provider()
+
+    def _tool_runner() -> ToolCallingRunner:
+        return tool_runner if tool_runner is not None else get_tool_runner()
 
     @trace_run(name="roundready.generate_questions", run_type="chain")
     async def _run_generate_questions(
@@ -399,6 +412,50 @@ def create_app(
                 **result.model_dump(),
                 "meta": {
                     "model": provider.model_name,
+                    "temperature": request.temperature,
+                    **resolved.to_meta(),
+                },
+            }
+        except LLMQuotaError as exc:
+            raise HTTPException(status_code=429, detail=str(exc)) from exc
+        except LLMProviderError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    @app.get("/v1/tools", dependencies=[Depends(require_internal_key)])
+    async def get_tools() -> dict[str, Any]:
+        return {
+            "maxToolSteps": settings.max_tool_steps,
+            "tools": list_tool_specs(),
+        }
+
+    @app.post("/v1/tools/invoke", dependencies=[Depends(require_internal_key)])
+    async def invoke_tool(request: InvokeToolRequest) -> dict[str, Any]:
+        outcome = execute_tool_safely(request.name, request.args)
+        if not outcome["ok"]:
+            raise HTTPException(status_code=400, detail=outcome["error"])
+        return outcome
+
+    @app.post("/v1/tools/chat", dependencies=[Depends(require_internal_key)])
+    async def tools_chat(
+        request: ToolChatRequest,
+        registry: PromptRegistry = Depends(_registry),
+        runner: ToolCallingRunner = Depends(_tool_runner),
+    ) -> dict[str, Any]:
+        resolved = registry.get_prompt(PROMPT_TOOLS_COACH)
+        max_steps = request.max_steps or settings.max_tool_steps
+        try:
+            result = await runner.run(
+                user_message=request.message,
+                system_prompt=resolved.system_prompt,
+                temperature=request.temperature,
+                max_steps=max_steps,
+            )
+            return {
+                "reply": result["reply"],
+                "toolCalls": result["toolCalls"],
+                "stepsUsed": result["stepsUsed"],
+                "meta": {
+                    "model": result["model"],
                     "temperature": request.temperature,
                     **resolved.to_meta(),
                 },

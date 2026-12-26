@@ -17,6 +17,7 @@ import type {
   MessageRole,
   RetrievedChunkMatch,
   StoredUser,
+  ToolRunData,
 } from "#types/domain";
 import { cosineSimilarity } from "#utils/cosineSimilarity";
 import { HttpError } from "#utils/httpError";
@@ -42,7 +43,7 @@ export interface CreateMessageInput {
   role: MessageRole;
   kind: MessageKind;
   content: string;
-  structuredData?: InterviewQuestionSet | AnswerEvaluation;
+  structuredData?: InterviewQuestionSet | AnswerEvaluation | ToolRunData;
   meta?: MessageMeta;
   citations?: Citation[];
   grounded?: boolean;
@@ -127,7 +128,7 @@ function mapMessage(doc: {
   role: MessageRole;
   kind?: MessageKind;
   content: string;
-  structuredData?: InterviewQuestionSet | AnswerEvaluation;
+  structuredData?: InterviewQuestionSet | AnswerEvaluation | ToolRunData;
   meta?: MessageMeta;
   citations?: Citation[];
   grounded?: boolean;

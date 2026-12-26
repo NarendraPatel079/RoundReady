@@ -50,6 +50,8 @@ services:
         value: "1000"
       - key: RAG_CHUNK_OVERLAP
         value: "200"
+      - key: MAX_TOOL_STEPS
+        value: "3"
       # Set secrets in Render dashboard (never commit real values)
       - key: GEMINI_API_KEY
         sync: false

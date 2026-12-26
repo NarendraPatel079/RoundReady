@@ -84,3 +84,14 @@ class EmbedQueryResponse(BaseModel):
     embedding: list[float]
     model: str
     dimensions: int
+
+
+class InvokeToolRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    args: dict[str, object] = Field(default_factory=dict)
+
+
+class ToolChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=8000)
+    temperature: float = Field(default=0.2, ge=0.0, le=1.5)
+    max_steps: int | None = Field(default=None, ge=1, le=5)

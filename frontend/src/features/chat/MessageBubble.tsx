@@ -4,10 +4,12 @@ import ReactMarkdown from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
 import { CitationsList } from "@/features/chat/CitationsList";
+import { ToolCallsCard } from "@/features/chat/ToolCallsCard";
 import type {
   AnswerEvaluation,
   InterviewQuestionSet,
   MessageRecord,
+  ToolRunData,
 } from "@/types/chat";
 import { copyToClipboard } from "@/utils/copyToClipboard";
 import { formatTokenLabel } from "@/utils/formatTokenLabel";
@@ -163,6 +165,11 @@ export function MessageBubble({
           />
         ) : message.kind === "evaluation" && message.structuredData ? (
           <EvaluationCard data={message.structuredData as AnswerEvaluation} />
+        ) : message.kind === "tools" && message.structuredData ? (
+          <ToolCallsCard
+            data={message.structuredData as ToolRunData}
+            replyMarkdown={message.content}
+          />
         ) : (
           <div
             className={`prose prose-sm max-w-none break-words ${

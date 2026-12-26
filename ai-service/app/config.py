@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     rag_chunk_size: int = 1000
     rag_chunk_overlap: int = 200
 
+    # Phase 4: LangChain tool-calling loop safety cap
+    max_tool_steps: int = 3
+
     def model_post_init(self, __context: object) -> None:
         default_name, default_version = _load_app_metadata()
         if not self.app_name:

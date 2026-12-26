@@ -42,3 +42,14 @@ export const scoreAnswerSchema = z.object({
   answer: z.string().trim().min(2, "Enter your answer").max(8000),
   temperature: z.number().min(0).max(1.5).optional(),
 });
+
+export const toolChatSchema = z.object({
+  message: z.string().trim().min(2, "Enter a message").max(8000),
+  temperature: z.number().min(0).max(1.5).optional(),
+  maxSteps: z.number().int().min(1).max(5).optional(),
+});
+
+export const invokeToolSchema = z.object({
+  name: z.string().trim().min(1, "Tool name is required").max(100),
+  args: z.record(z.string(), z.unknown()).default({}),
+});

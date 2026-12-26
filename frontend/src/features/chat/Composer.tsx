@@ -6,6 +6,7 @@ import {
   Send,
   SlidersHorizontal,
   Square,
+  Wrench,
   X,
 } from "lucide-react";
 import { FileAttachmentsBar } from "@/features/chat/FileAttachmentsBar";
@@ -14,7 +15,8 @@ import type { FileQuota, FileRecord } from "@/types/chat";
 export type CoachingPanelMode =
   | null
   | "questions"
-  | "score";
+  | "score"
+  | "tools";
 
 interface ComposerProps {
   isStreaming: boolean;
@@ -34,6 +36,7 @@ interface ComposerProps {
     question: string;
     answer: string;
   }) => Promise<void>;
+  onRunTools: (message: string) => Promise<void>;
   panelMode: CoachingPanelMode;
   onPanelModeChange: (mode: CoachingPanelMode) => void;
   scorePrefill: { question: string; topic: string };
@@ -54,6 +57,7 @@ export function Composer({
   onStopStreaming,
   onGenerateQuestions,
   onScoreAnswer,
+  onRunTools,
   panelMode,
   onPanelModeChange,
   scorePrefill,
@@ -76,6 +80,9 @@ export function Composer({
   const [sTopic, setSTopic] = useState(scorePrefill.topic || "React");
   const [sQuestion, setSQuestion] = useState(scorePrefill.question);
   const [sAnswer, setSAnswer] = useState("");
+  const [toolPrompt, setToolPrompt] = useState(
+    "Plan my revision for React Hooks and Redis with 6 hours per week for 2 weeks."
+  );
 
   const openScorePanel = () => {
     if (scorePrefill.question) {
@@ -114,6 +121,13 @@ export function Composer({
       answer: sAnswer.trim(),
     });
     setSAnswer("");
+    onPanelModeChange(null);
+  };
+
+  const handleSubmitTools = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!toolPrompt.trim() || isBusy || isStreaming) return;
+    await onRunTools(toolPrompt.trim());
     onPanelModeChange(null);
   };
 
@@ -166,6 +180,14 @@ export function Composer({
           >
             <Award className="h-3.5 w-3.5 text-green-600 dark:text-green-400" />
             Score an answer
+          </button>
+          <button
+            type="button"
+            onClick={() => onPanelModeChange(panelMode === "tools" ? null : "tools")}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            <Wrench className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+            Use tools
           </button>
           <button
             type="button"
@@ -310,6 +332,68 @@ export function Composer({
                 className="cursor-pointer rounded-lg bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-60"
               >
                 {isBusy ? "Scoring…" : "Score answer"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {panelMode === "tools" && (
+          <form
+            onSubmit={(e) => void handleSubmitTools(e)}
+            className="space-y-2.5 rounded-xl border border-purple-200 bg-purple-50/50 p-3 dark:border-purple-900/60 dark:bg-purple-950/20"
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-bold text-purple-800 dark:text-purple-300">
+                LangChain Custom Tools (Validated Calling)
+              </p>
+              <button
+                type="button"
+                onClick={() => onPanelModeChange(null)}
+                aria-label="Close tools form"
+                className="cursor-pointer rounded p-0.5 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                {
+                  label: "Study schedule",
+                  prompt: "Plan my revision for React Hooks and Redis with 6 hours per week for 2 weeks.",
+                },
+                {
+                  label: "Readiness score",
+                  prompt: "My mock interview scores are 6, 7, 5, 8 and my target score is 8. Am I ready?",
+                },
+                {
+                  label: "Prep checklist",
+                  prompt: "Generate a senior interview checklist for a Full-Stack Engineer on RAG Architecture.",
+                },
+              ].map((sample) => (
+                <button
+                  key={sample.label}
+                  type="button"
+                  onClick={() => setToolPrompt(sample.prompt)}
+                  className="cursor-pointer rounded-full border border-purple-200 bg-white px-2.5 py-0.5 text-[11px] font-medium text-purple-700 hover:bg-purple-100 dark:border-purple-800 dark:bg-slate-900 dark:text-purple-300"
+                >
+                  {sample.label}
+                </button>
+              ))}
+            </div>
+            <textarea
+              value={toolPrompt}
+              onChange={(e) => setToolPrompt(e.target.value)}
+              rows={2}
+              required
+              className="w-full resize-none rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+            />
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={isBusy || isStreaming}
+                className="cursor-pointer rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-purple-700 disabled:opacity-60"
+              >
+                {isBusy ? "Running tools…" : "Run with tools"}
               </button>
             </div>
           </form>

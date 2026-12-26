@@ -9,6 +9,7 @@ colorama==0.4.6
 cryptography==51.0.1
 distro==1.9.0
 fastapi==0.168.4
+filetype==1.2.0
 google-auth==2.63.7
 google-genai==3.12.0
 h11==0.16.0
@@ -22,6 +23,7 @@ iniconfig==2.3.1
 jsonpatch==1.49
 jsonpointer==3.13
 langchain-core==1.9.6
+langchain-google-genai==4.6.1
 langchain-protocol==0.0.22
 langsmith==0.18.3
 lxml==6.2.1

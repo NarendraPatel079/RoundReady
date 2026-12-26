@@ -3,6 +3,8 @@ import type {
   InterviewQuestionSet,
   MessageRole,
   PromptRegistryStatus,
+  ToolCallTrace,
+  ToolSpec,
 } from "#types/domain";
 import { HttpError } from "#utils/httpError";
 
@@ -67,6 +69,18 @@ export interface AiClient {
     mimeType: string;
   }): Promise<IngestedDocumentResponse>;
   embedQuery(text: string): Promise<{ embedding: number[]; model: string; dimensions: number }>;
+  listTools(): Promise<{ maxToolSteps: number; tools: ToolSpec[] }>;
+  invokeTool(params: { name: string; args: Record<string, unknown> }): Promise<ToolCallTrace>;
+  runToolChat(params: {
+    message: string;
+    temperature: number;
+    maxSteps?: number;
+  }): Promise<{
+    reply: string;
+    toolCalls: ToolCallTrace[];
+    stepsUsed: number;
+    meta?: StructuredPromptMeta;
+  }>;
 }
 
 async function parseErrorDetail(response: globalThis.Response): Promise<string> {
@@ -194,6 +208,35 @@ export function createAiClient(deps: {
         "/v1/embeddings/query",
         { method: "POST", body: JSON.stringify({ text }) }
       );
+    },
+
+    listTools() {
+      return requestJson<{ maxToolSteps: number; tools: ToolSpec[] }>("/v1/tools", {
+        method: "GET",
+      });
+    },
+
+    invokeTool(params) {
+      return requestJson<ToolCallTrace>("/v1/tools/invoke", {
+        method: "POST",
+        body: JSON.stringify(params),
+      });
+    },
+
+    runToolChat(params) {
+      return requestJson<{
+        reply: string;
+        toolCalls: ToolCallTrace[];
+        stepsUsed: number;
+        meta?: StructuredPromptMeta;
+      }>("/v1/tools/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          message: params.message,
+          temperature: params.temperature,
+          ...(params.maxSteps ? { max_steps: params.maxSteps } : {}),
+        }),
+      });
     },
   };
 }

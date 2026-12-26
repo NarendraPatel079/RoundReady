@@ -11,11 +11,13 @@ logger = logging.getLogger(__name__)
 
 PROMPT_COACH = "roundready-coach"
 PROMPT_RAG_COACH = "roundready-rag-coach"
+PROMPT_TOOLS_COACH = "roundready-tools-coach"
 PROMPT_GENERATE_QUESTIONS = "roundready-generate-questions"
 PROMPT_SCORE_ANSWER = "roundready-score-answer"
 PROMPT_KEYS = (
     PROMPT_COACH,
     PROMPT_RAG_COACH,
+    PROMPT_TOOLS_COACH,
     PROMPT_GENERATE_QUESTIONS,
     PROMPT_SCORE_ANSWER,
 )

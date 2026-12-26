@@ -8,6 +8,7 @@ import {
   listChats,
   regenerateLastReply,
   renameChat,
+  runChatWithTools,
   scoreAnswer,
   streamChatMessage,
 } from "@/api/chatApi";
@@ -369,6 +370,26 @@ export function ChatWorkspace({
     }
   };
 
+  const handleRunTools = async (message: string) => {
+    setIsBusy(true);
+    setError(null);
+    try {
+      const chatId = await ensureActiveChat();
+      const res = await runChatWithTools(token, chatId, { message });
+      setMessages((prev) => [...prev, res.userMessage, res.assistantMessage]);
+      setUsage(res.usage);
+      if (res.updatedTitle) {
+        setChats((prev) =>
+          prev.map((c) => (c.id === chatId ? { ...c, title: res.updatedTitle! } : c))
+        );
+      }
+    } catch (err) {
+      setError(getErrorMessage(err, "Could not run coaching tools"));
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
   const lastMessageId = messages[messages.length - 1]?.id;
 
   return (
@@ -487,6 +508,7 @@ export function ChatWorkspace({
           onStopStreaming={() => streamAbortRef.current?.abort()}
           onGenerateQuestions={handleGenerateQuestions}
           onScoreAnswer={handleScoreAnswer}
+          onRunTools={handleRunTools}
           panelMode={panelMode}
           onPanelModeChange={setPanelMode}
           scorePrefill={scorePrefill}

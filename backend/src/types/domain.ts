@@ -18,7 +18,26 @@ export interface ChatRecord {
 }
 
 export type MessageRole = "user" | "assistant";
-export type MessageKind = "text" | "questions" | "evaluation";
+export type MessageKind = "text" | "questions" | "evaluation" | "tools";
+
+export interface ToolCallTrace {
+  ok: boolean;
+  name: string;
+  args: Record<string, unknown>;
+  result?: Record<string, unknown>;
+  error?: string;
+}
+
+export interface ToolRunData {
+  toolCalls: ToolCallTrace[];
+  stepsUsed: number;
+}
+
+export interface ToolSpec {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+}
 
 export interface Citation {
   fileId: string;
@@ -122,7 +141,7 @@ export interface MessageRecord {
   role: MessageRole;
   kind: MessageKind;
   content: string;
-  structuredData?: InterviewQuestionSet | AnswerEvaluation;
+  structuredData?: InterviewQuestionSet | AnswerEvaluation | ToolRunData;
   meta?: MessageMeta;
   citations?: Citation[];
   grounded?: boolean;

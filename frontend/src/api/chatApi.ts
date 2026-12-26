@@ -105,6 +105,18 @@ export function scoreAnswer(
   });
 }
 
+export function runChatWithTools(
+  token: string,
+  chatId: string,
+  input: { message: string; temperature?: number }
+) {
+  return apiRequest<CoachingResponse>(`/api/chats/${chatId}/tools`, {
+    method: "POST",
+    token,
+    body: JSON.stringify(input),
+  });
+}
+
 async function consumeSseResponse(
   path: string,
   token: string,

@@ -538,5 +538,80 @@ export function createChatController(deps: ChatControllerDeps) {
         usage: { usedToday, limitPerDay: deps.maxMessagesPerDay, dateKey },
       });
     },
+
+    async runToolChat(req: Request, res: Response): Promise<void> {
+      const { userId, chat } = await requireOwnedChat(req);
+      const input = req.body as {
+        message: string;
+        temperature?: number;
+        maxSteps?: number;
+      };
+      const { dateKey, usedToday } = await consumeDailyQuota(
+        deps.usageRepo,
+        userId,
+        deps.maxMessagesPerDay
+      );
+
+      const temperature = input.temperature ?? deps.defaultScoreTemperature;
+      let toolResult: {
+        reply: string;
+        toolCalls: import("#types/domain").ToolCallTrace[];
+        stepsUsed: number;
+        meta?: Partial<MessageMeta>;
+      };
+      try {
+        toolResult = await deps.aiClient.runToolChat({
+          message: input.message,
+          temperature,
+          maxSteps: input.maxSteps,
+        });
+      } catch (err) {
+        await deps.usageRepo.refund(userId, dateKey);
+        throw err;
+      }
+
+      let updatedTitle: string | undefined;
+      if (chat.title === "New chat") {
+        updatedTitle = deriveChatTitle(input.message);
+        await deps.chatRepo.renameForUser(chat.id, userId, updatedTitle);
+      }
+
+      const userMessage = await deps.messageRepo.create({
+        chatId: chat.id,
+        userId,
+        role: "user",
+        kind: "text",
+        content: input.message,
+      });
+      const assistantMessage = await deps.messageRepo.create({
+        chatId: chat.id,
+        userId,
+        role: "assistant",
+        kind: "tools",
+        content: toolResult.reply,
+        structuredData: {
+          toolCalls: toolResult.toolCalls,
+          stepsUsed: toolResult.stepsUsed,
+        },
+        meta: {
+          model: toolResult.meta?.model ?? "tools",
+          temperature,
+          inputTokens: 0,
+          outputTokens: 0,
+          promptKey: toolResult.meta?.promptKey,
+          promptVersion: toolResult.meta?.promptVersion,
+          promptSource: toolResult.meta?.promptSource,
+          fallbackUsed: toolResult.meta?.fallbackUsed,
+        },
+      });
+      await deps.chatRepo.touch(chat.id, userId);
+
+      res.json({
+        userMessage,
+        assistantMessage,
+        updatedTitle: updatedTitle ?? null,
+        usage: { usedToday, limitPerDay: deps.maxMessagesPerDay, dateKey },
+      });
+    },
   };
 }

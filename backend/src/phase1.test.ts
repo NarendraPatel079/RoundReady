@@ -229,6 +229,9 @@ function createTestHarness() {
       model: "mock-embedding",
       dimensions: 3,
     })),
+    listTools: vi.fn(async () => ({ maxToolSteps: 3, tools: [] })),
+    invokeTool: vi.fn(async () => ({ ok: true, name: "mock", args: {}, result: {} })),
+    runToolChat: vi.fn(async () => ({ reply: "ok", toolCalls: [], stepsUsed: 1 })),
   };
 
   const fileRepo: FileRepository = {

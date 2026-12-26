@@ -132,6 +132,7 @@ npm.cmd run typecheck; npm.cmd test; npm.cmd run build
 *Last updated: 2026-12-25*
 
 ## Change history
+- `2026-12-26` (Phase 4): Added `roundready-tools-coach` (`v1` & `v2`) to `local_prompts.json` (total 5 managed prompts) for validated tool calling (see [04-langchain-tools.md](./04-langchain-tools.md)).
 - `2026-12-26` (Phase 3): Added `roundready-rag-coach` (`v1` & `v2`) to `local_prompts.json` (total 4 managed prompts) with inline citation and "I don't know" grounding rules (see [03-rag.md](./03-rag.md)).
 - `2026-12-25` (Phase 2 fix): Added optional `LANGSMITH_PROMPT_OWNER` for qualified `owner/prompt` identifiers, fixed `push_prompts.py` to pass `commit_tags` (required for `:v1` / `:prod` pinning) and `is_public=False`, and documented the `No prompt owner specified` error.
 - `2026-12-25` (Phase 2): Initial guide for versioned prompt registry (`local` | `remote`), TTL caching, rollback, local fallback, LangSmith tracing, and `PromptsPopover` UI.

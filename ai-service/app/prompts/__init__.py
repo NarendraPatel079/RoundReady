@@ -7,6 +7,7 @@ from app.prompts.registry import (
     PROMPT_KEYS,
     PROMPT_RAG_COACH,
     PROMPT_SCORE_ANSWER,
+    PROMPT_TOOLS_COACH,
     PromptRegistry,
     ResolvedPrompt,
 )
@@ -30,6 +31,7 @@ __all__ = [
     "PROMPT_KEYS",
     "PROMPT_RAG_COACH",
     "PROMPT_SCORE_ANSWER",
+    "PROMPT_TOOLS_COACH",
     "PromptRegistry",
     "ResolvedPrompt",
     "get_prompt_registry",

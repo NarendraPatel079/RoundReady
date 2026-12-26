@@ -8,6 +8,7 @@ import {
   renameChatSchema,
   scoreAnswerSchema,
   sendMessageSchema,
+  toolChatSchema,
 } from "#schemas/apiSchemas";
 
 export function createChatRouter(
@@ -26,6 +27,7 @@ export function createChatRouter(
   router.post("/:chatId/regenerate", validateBody(regenerateSchema), controller.regenerate);
   router.post("/:chatId/questions", validateBody(generateQuestionsSchema), controller.generateQuestions);
   router.post("/:chatId/score", validateBody(scoreAnswerSchema), controller.scoreAnswer);
+  router.post("/:chatId/tools", validateBody(toolChatSchema), controller.runToolChat);
 
   return router;
 }
