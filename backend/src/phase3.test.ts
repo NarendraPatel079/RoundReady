@@ -35,6 +35,8 @@ const testConfig: AppConfig = {
   ragTopK: 5,
   ragMinScore: 0.55,
   vectorIndexName: "vector_index",
+  trustProxy: false,
+  rateLimitEnabled: false,
 };
 
 function createRagHarness(queryVector: number[] = [1, 0, 0]) {

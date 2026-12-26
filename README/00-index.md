@@ -22,8 +22,8 @@
 | 5 | [05-mcp.md](./05-mcp.md) — MCP server & client | Complete |
 | 6 | [06-langgraph-agent.md](./06-langgraph-agent.md) — Stateful LangGraph agent & human approval | Complete |
 | 7 | [07-evaluation.md](./07-evaluation.md) — Datasets, evals, CI regression checks | Complete |
-| 8 | [08-databricks.md](./08-databricks.md) — Databricks Free Edition comparison | Active |
-| 9 | `09-production-hardening.md` — Security, rate limits, injection defence | Upcoming |
+| 8 | [08-databricks.md](./08-databricks.md) — Databricks Free Edition comparison | Complete |
+| 9 | [09-production-hardening.md](./09-production-hardening.md) — Security, rate limits, injection defence | Complete |
 
 ## Quick Local Port Map
 | Service | Local URL |
@@ -37,6 +37,7 @@
 *Last updated: 2026-12-26*
 
 ## Change history
+- `2026-12-26` (Phase 9): Added [09-production-hardening.md](./09-production-hardening.md) covering Helmet v8, `express-rate-limit` v8, `trust proxy`, structured JSON logging, `sanitizeFilename`, magic-byte upload verification, RAG prompt-injection fences, TTL embedding cache, and final Render deployment checklist.
 - `2026-12-26` (Phase 8): Added [08-databricks.md](./08-databricks.md) covering the isolated Databricks Free Edition & MLflow 3 GenAI learning track (`databricks/01_*.ipynb`–`04_*.ipynb`) and comparison with LangSmith/MongoDB Atlas.
 - `2026-12-26` (Phase 7): Added [07-evaluation.md](./07-evaluation.md) covering the anonymized RAG & LangGraph agent golden dataset, LangSmith-compatible evaluators, offline CI regression gate, and optional LangSmith Cloud runner.
 - `2026-12-26` (Phase 6): Added [06-langgraph-agent.md](./06-langgraph-agent.md) covering the LangGraph `StateGraph` revision planner, `MemorySaver` checkpointer, `interrupt()` / `Command(resume=...)` approval flow, retries/step limits, weak-topic memory, and `StudyPlanApprovalCard` UI.

@@ -175,6 +175,7 @@ Open `http://localhost:8100`.
 *Last updated: 2026-12-26*
 
 ## Change history
+- `2026-12-26` (Phase 9): Added `TRUST_PROXY`, `RATE_LIMIT_ENABLED`, `EMBEDDING_CACHE_*`, and static response security headers to `render.yaml` and `.env.example` (see [09-production-hardening.md](./09-production-hardening.md)).
 - `2026-12-26` (Phase 7): Added `python -m scripts.run_evals --mode local` regression gate to `.github/workflows/ci.yml` and added `RAG_MIN_EVAL_SCORE`/`AGENT_MIN_EVAL_SCORE` placeholders to `.env.example` (see [07-evaluation.md](./07-evaluation.md)).
 - `2026-12-26` (Phase 6): Added `AGENT_MAX_STEPS=8` and `AGENT_MAX_RETRIES=2` placeholders to `.env.example` and `render.yaml` for LangGraph agent guardrails (see [06-langgraph-agent.md](./06-langgraph-agent.md)).
 - `2026-12-26` (Phase 4): Added `MAX_TOOL_STEPS=3` placeholder to `.env.example` and `render.yaml` for LangChain tool-calling loop protection (see [04-langchain-tools.md](./04-langchain-tools.md)).

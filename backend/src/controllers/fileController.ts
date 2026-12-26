@@ -7,6 +7,7 @@ import type {
 import type { AiClient } from "#services/aiClientService";
 import { HttpError } from "#utils/httpError";
 import { isAllowedFile } from "#utils/isAllowedFile";
+import { sanitizeFilename } from "#utils/sanitizeFilename";
 
 export function createFileController(deps: {
   chatRepo: ChatRepository;
@@ -74,16 +75,17 @@ export function createFileController(deps: {
         );
       }
 
+      const safeName = sanitizeFilename(file.originalname);
       const ingested = await deps.aiClient.ingestDocument({
         buffer: file.buffer,
-        fileName: file.originalname,
+        fileName: safeName,
         mimeType: file.mimetype || "application/octet-stream",
       });
 
       const savedFile = await deps.fileRepo.create({
         userId,
         chatId,
-        fileName: file.originalname,
+        fileName: safeName,
         mimeType: file.mimetype || "application/octet-stream",
         sizeBytes: file.size,
         sectionCount: ingested.sectionCount,

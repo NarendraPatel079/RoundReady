@@ -57,6 +57,10 @@ class Settings(BaseSettings):
     agent_max_steps: int = 8
     agent_max_retries: int = 2
 
+    # Phase 9: Bounded query-embedding cache (protects free-tier Gemini quota)
+    embedding_cache_max_size: int = 256
+    embedding_cache_ttl_seconds: int = 600
+
     def model_post_init(self, __context: object) -> None:
         default_name, default_version = _load_app_metadata()
         if not self.app_name:

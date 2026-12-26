@@ -5,12 +5,13 @@ import { loginSchema, signupSchema } from "#schemas/apiSchemas";
 
 export function createAuthRouter(
   controller: ReturnType<typeof createAuthController>,
-  requireAuth: RequestHandler
+  requireAuth: RequestHandler,
+  authLimiter: RequestHandler
 ): Router {
   const router = Router();
 
-  router.post("/signup", validateBody(signupSchema), controller.signup);
-  router.post("/login", validateBody(loginSchema), controller.login);
+  router.post("/signup", authLimiter, validateBody(signupSchema), controller.signup);
+  router.post("/login", authLimiter, validateBody(loginSchema), controller.login);
   router.post("/logout", controller.logout);
   router.get("/me", requireAuth, controller.me);
 

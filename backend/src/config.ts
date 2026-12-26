@@ -23,6 +23,8 @@ export interface AppConfig {
   ragTopK: number;
   ragMinScore: number;
   vectorIndexName: string;
+  trustProxy: boolean;
+  rateLimitEnabled: boolean;
 }
 
 function parseBoundedFloat(
@@ -77,5 +79,10 @@ export function loadConfig(): AppConfig {
     ragTopK: parsePositiveInt(process.env.RAG_TOP_K, 5),
     ragMinScore: parseBoundedFloat(process.env.RAG_MIN_SCORE, 0.55, 0, 1),
     vectorIndexName: process.env.VECTOR_INDEX_NAME ?? "vector_index",
+    trustProxy: process.env.TRUST_PROXY === "true" || nodeEnv === "production",
+    rateLimitEnabled:
+      process.env.RATE_LIMIT_ENABLED !== undefined
+        ? process.env.RATE_LIMIT_ENABLED === "true"
+        : nodeEnv !== "test",
   };
 }

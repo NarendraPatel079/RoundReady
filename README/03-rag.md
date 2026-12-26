@@ -154,6 +154,7 @@ npm.cmd run typecheck; npm.cmd test; npm.cmd run build
 *Last updated: 2026-12-26*
 
 ## Change history
+- `2026-12-26` (Phase 9): Added magic-byte upload verification in `extractors.py`, `<untrusted_source>` RAG prompt-injection fences + detector, `sanitizeFilename()` in `backend/`, and bounded LRU+TTL query-embedding cache in `ai-service/` (see [09-production-hardening.md](./09-production-hardening.md)).
 - `2026-12-26` (Phase 3 UX fix): Added Multer `fileFilter` in `fileRoutes.ts` so unsupported file types (even larger than `MAX_FILE_SIZE_MB`) fail immediately with `400 unsupported_file_type` before hitting `413 file_too_large`.
 - `2026-12-26` (Phase 3 fix): Fixed `ChunkRepository.searchSimilarForUser()` to trigger the exact cosine-similarity fallback when Atlas `$vectorSearch` silently returns `[]` (missing or still-building index), and added concise `scanned`/`topScore` diagnostic logging.
 - `2026-12-26` (Phase 3): Initial RAG guide covering in-memory PDF/DOCX/TXT/MD upload with progress, section-aware chunking, `gemini-embedding-001` (768d), Atlas `$vectorSearch` with cosine fallback, citations, "I don't know" handling, and cascade deletion.

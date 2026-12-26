@@ -7,7 +7,8 @@ import { isAllowedFile } from "#utils/isAllowedFile";
 export function createFileRouter(
   controller: ReturnType<typeof createFileController>,
   requireAuth: RequestHandler,
-  maxFileSizeMb: number
+  maxFileSizeMb: number,
+  uploadLimiter: RequestHandler
 ): Router {
   const router = Router();
   // Keep uploads strictly in RAM — Render free tier has an ephemeral disk.
@@ -33,7 +34,7 @@ export function createFileRouter(
 
   router.use(requireAuth);
   router.get("/", controller.listFiles);
-  router.post("/", upload.single("file"), controller.uploadFile);
+  router.post("/", uploadLimiter, upload.single("file"), controller.uploadFile);
   router.delete("/:fileId", controller.deleteFile);
 
   return router;

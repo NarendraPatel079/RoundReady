@@ -1,10 +1,13 @@
 import cors from "cors";
 import express, { type Express } from "express";
+import helmet from "helmet";
 import type { AppConfig } from "#config";
 import { createAuthController } from "#controllers/authController";
 import { createChatController } from "#controllers/chatController";
 import { createFileController } from "#controllers/fileController";
 import { errorHandler, notFoundHandler } from "#middleware/errorHandler";
+import { createRateLimiters } from "#middleware/rateLimiters";
+import { createRequestLogger } from "#middleware/requestLogger";
 import { createRequireAuth } from "#middleware/requireAuth";
 import {
   createMongoRepositories,
@@ -113,14 +116,25 @@ export function createApp({
 }: AppDependencies): Express {
   const app = express();
 
+  if (config.trustProxy) {
+    // Render sits behind a single reverse proxy; trust 1 hop so rate limits see real client IPs.
+    app.set("trust proxy", 1);
+  }
+
+  const limiters = createRateLimiters({ enabled: config.rateLimitEnabled });
+
+  app.use(createRequestLogger({ enabled: config.nodeEnv !== "test" }));
+  app.use(helmet());
   app.use(
     cors({
       origin: config.corsOrigin,
-      allowedHeaders: ["Content-Type", "Authorization"],
+      allowedHeaders: ["Content-Type", "Authorization", "X-Request-Id"],
+      exposedHeaders: ["X-Request-Id"],
     })
   );
   // Protect the event loop and memory against oversized JSON payloads.
   app.use(express.json({ limit: "100kb" }));
+  app.use("/api", limiters.apiLimiter);
 
   // Liveness endpoint for Render health checks; does not depend on ai-service or MongoDB.
   app.get("/health", (_req, res) => {
@@ -217,9 +231,12 @@ export function createApp({
     maxFileSizeMb: config.maxFileSizeMb,
   });
 
-  app.use("/api/auth", createAuthRouter(authController, requireAuth));
+  app.use("/api/auth", createAuthRouter(authController, requireAuth, limiters.authLimiter));
   app.use("/api/chats", createChatRouter(chatController, requireAuth));
-  app.use("/api/files", createFileRouter(fileController, requireAuth, config.maxFileSizeMb));
+  app.use(
+    "/api/files",
+    createFileRouter(fileController, requireAuth, config.maxFileSizeMb, limiters.uploadLimiter)
+  );
   app.use("/api/prompts", createPromptRouter(resolvedAiClient, requireAuth));
   app.use("/api/tools", createToolRouter(resolvedAiClient, requireAuth));
   app.use("/api/mcp", createMcpRouter(resolvedAiClient, requireAuth));

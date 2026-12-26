@@ -95,6 +95,22 @@ def _extract_plain_text(text: str) -> list[SectionText]:
     return [SectionText(section="Full text", text=stripped)]
 
 
+_ZIP_MAGIC_PREFIXES = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")
+
+
+def _verify_magic_bytes(ext: str, content: bytes) -> None:
+    """Rejects renamed/spoofed files before handing bytes to document parsers."""
+    if ext == ".pdf":
+        if not content.startswith(b"%PDF-"):
+            raise DocumentExtractionError("Invalid PDF signature. File must be a real PDF.")
+    elif ext == ".docx":
+        if not content.startswith(_ZIP_MAGIC_PREFIXES):
+            raise DocumentExtractionError("Invalid DOCX signature. File must be a real DOCX.")
+    elif ext in {".txt", ".md"}:
+        if b"\x00" in content[:4096]:
+            raise DocumentExtractionError("Text/Markdown file contains unexpected binary bytes.")
+
+
 def extract_sections(filename: str, content: bytes) -> list[SectionText]:
     ext = Path(filename).suffix.lower()
     if ext not in ALLOWED_EXTENSIONS:
@@ -103,6 +119,7 @@ def extract_sections(filename: str, content: bytes) -> list[SectionText]:
         )
     if not content:
         raise DocumentExtractionError("Uploaded file is empty.")
+    _verify_magic_bytes(ext, content)
 
     if ext == ".pdf":
         sections = _extract_pdf(content)

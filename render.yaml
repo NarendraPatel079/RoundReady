@@ -56,6 +56,10 @@ services:
         value: "8"
       - key: AGENT_MAX_RETRIES
         value: "2"
+      - key: EMBEDDING_CACHE_MAX_SIZE
+        value: "256"
+      - key: EMBEDDING_CACHE_TTL_SECONDS
+        value: "600"
       # Set secrets in Render dashboard (never commit real values)
       - key: GEMINI_API_KEY
         sync: false
@@ -100,6 +104,10 @@ services:
         value: "0.55"
       - key: VECTOR_INDEX_NAME
         value: vector_index
+      - key: TRUST_PROXY
+        value: "true"
+      - key: RATE_LIMIT_ENABLED
+        value: "true"
       # Set in Render dashboard (never commit real values)
       - key: AI_SERVICE_URL
         sync: false
@@ -127,6 +135,16 @@ services:
       - type: rewrite
         source: /*
         destination: /index.html
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
     envVars:
       # Set in Render dashboard after first deploy (e.g. https://roundready-backend.onrender.com)
       - key: VITE_API_BASE_URL
